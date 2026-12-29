@@ -62,14 +62,14 @@ def render_sp(price_df, ann_df, sel_companies, year_range, COLORS, PL, sec, sf):
                                font=dict(size=13, color='#94a3b8')),
                     yaxis_title="Price (USD)",
                 )
-                st.plotly_chart(fig, use_container_width=True, config={'displayModeBar': False})
+                st.plotly_chart(fig, width="stretch", config={'displayModeBar': False})
                 if 'Volume_M' in sub.columns:
                     fig2 = go.Figure(go.Bar(
                         x=sub['Date'], y=sub['Volume_M'],
                         marker_color=COLORS.get(co1, '#818cf8'), opacity=0.35, name='Volume'))
                     sf(fig2, 120, legend=False).update_layout(
                         yaxis_title="Volume (M)", margin=dict(t=10))
-                    st.plotly_chart(fig2, use_container_width=True, config={'displayModeBar': False})
+                    st.plotly_chart(fig2, width="stretch", config={'displayModeBar': False})
             else:
                 st.info("No price data available for the selected filters.")
 
@@ -89,7 +89,7 @@ def render_sp(price_df, ann_df, sel_companies, year_range, COLORS, PL, sec, sf):
                 title=dict(text="30-Day Rolling Volatility", font=dict(size=13, color='#94a3b8')),
                 yaxis_title="Volatility (%)",
             )
-            st.plotly_chart(fig, use_container_width=True, config={'displayModeBar': False})
+            st.plotly_chart(fig, width="stretch", config={'displayModeBar': False})
 
             stats_rows = []
             for co in sel_companies:
@@ -109,7 +109,7 @@ def render_sp(price_df, ann_df, sel_companies, year_range, COLORS, PL, sec, sf):
                     'Kurtosis':          round(float(scipy_stats.kurtosis(ret)), 3),
                 })
             if stats_rows:
-                st.dataframe(pd.DataFrame(stats_rows).set_index('Company'), use_container_width=True)
+                st.dataframe(pd.DataFrame(stats_rows).set_index('Company'), width="stretch")
             else:
                 st.info("Not enough price data to compute risk statistics.")
         else:
@@ -133,4 +133,4 @@ def render_sp(price_df, ann_df, sel_companies, year_range, COLORS, PL, sec, sf):
                        font=dict(size=13, color='#94a3b8')),
             yaxis_title="Total Return (%)",
         )
-        st.plotly_chart(fig, use_container_width=True, config={'displayModeBar': False})
+        st.plotly_chart(fig, width="stretch", config={'displayModeBar': False})

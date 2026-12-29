@@ -35,75 +35,29 @@ def render_cc(
         (price_df['Date'].dt.year.between(*year_range))
     ]
 
-    st.markdown("""
-    <div class="hero">
-      <div style="position:relative;z-index:1;">
-        <div style="font-size:0.7rem;letter-spacing:0.2em;text-transform:uppercase;opacity:0.8;margin-bottom:0.8rem;">⚡ Live Big Tech Intelligence Platform</div>
-        <p class="hero-title">BIGTECH<br>ALPHA</p>
-        <p class="hero-sub">
-          Real-time financial intelligence across
-          <strong>Apple · Microsoft · Google · Amazon · Meta · NVIDIA · Tesla · Netflix</strong>.
-        </p>
-        <div class="hero-chips">
-          <span class="chip">📊 Live Earnings</span>
-          <span class="chip">📈 Stock History</span>
-          <span class="chip">🏆 Competitive Intel</span>
-          <span class="chip">💡 AI Insights</span>
-          <span class="chip">📡 Live Prices</span>
-        </div>
-      </div>
-    </div>
-    """, unsafe_allow_html=True)
-
-    if not fund_df.empty and not fund_df[fund_df['Company'].isin(sel_companies)].empty:
-        kpi_cos     = fund_df[fund_df['Company'].isin(sel_companies)]
-        total_rev   = kpi_cos['revenue_B'].sum()
-        total_mcap  = kpi_cos['marketCap_B'].sum()
-        top_row     = kpi_cos.loc[kpi_cos['marketCap_B'].idxmax()]
-        top_mcap_co = top_row['Company']
-        top_mcap    = top_row['marketCap_B']
-        nvda_row    = kpi_cos[kpi_cos['Company'] == 'NVIDIA']
-        nvda_ni     = nvda_row['netIncome_B'].values[0] if not nvda_row.empty else 0
-        data_label  = "Live Data"
+    from design import fmt_num
+    latest_sl, lyr = get_latest_slice(ann_f, sel_companies)
+    observed = latest_sl.dropna(subset=["Revenue_B"])
+    total_rev = observed["Revenue_B"].sum(min_count=1)
+    net_income = latest_sl["NetIncome_B"].sum(min_count=1)
+    caps = fund_df[fund_df["Company"].isin(sel_companies)].copy() if not fund_df.empty and "Company" in fund_df else pd.DataFrame()
+    if "marketCap_B" in caps:
+        caps = caps[caps["marketCap_B"].gt(0)]
     else:
-        latest_sl, lyr = get_latest_slice(ann_f, sel_companies)
-        if latest_sl.empty:
-            total_rev, total_mcap, top_mcap_co, top_mcap, nvda_ni = 0, 0, "N/A", 0, 0
-            data_label = "No data"
-        else:
-            total_rev   = latest_sl['Revenue_B'].sum()
-            total_mcap  = latest_sl['MarketCap_B'].sum()
-            top_idx     = latest_sl['MarketCap_B'].idxmax()
-            top_mcap_co = latest_sl.loc[top_idx, 'Company']
-            top_mcap    = latest_sl.loc[top_idx, 'MarketCap_B']
-            nvda_sl     = latest_sl[latest_sl['Company'] == 'NVIDIA']
-            nvda_ni     = nvda_sl['NetIncome_B'].values[0] if not nvda_sl.empty else 0
-            data_label  = f"CSV · {lyr}"
-
+        caps = pd.DataFrame()
+    cap_total = caps["marketCap_B"].sum(min_count=1) if not caps.empty else np.nan
+    lead = observed.loc[observed["Revenue_B"].idxmax(), "Company"] if not observed.empty else "—"
+    total_str = fmt_num(total_rev, "${:,.1f}B")
+    net_str = fmt_num(net_income, "${:,.1f}B")
+    cap_str = fmt_num(cap_total, "${:,.0f}B")
+    rev_coverage = f"FY {lyr} · {len(observed)}/{len(sel_companies)} companies"
     st.markdown(f"""
     <div class="kpi-row">
-      <div class="kpi"><div class="kpi-stripe"></div><div class="kpi-icon">💰</div>
-        <div class="kpi-label">Combined Revenue (TTM)</div>
-        <div class="kpi-val">${total_rev/1000:.2f}T</div>
-        <div class="kpi-sub">{len(sel_companies)} companies · {data_label}</div>
-        <div class="kpi-badge up">↑ LIVE</div></div>
-      <div class="kpi"><div class="kpi-stripe orange"></div><div class="kpi-icon">🏦</div>
-        <div class="kpi-label">Combined Market Cap</div>
-        <div class="kpi-val orange">${total_mcap/1000:.1f}T</div>
-        <div class="kpi-sub">{data_label}</div>
-        <div class="kpi-badge up">↑ LIVE</div></div>
-      <div class="kpi"><div class="kpi-stripe green"></div><div class="kpi-icon">🥇</div>
-        <div class="kpi-label">Largest by Market Cap</div>
-        <div class="kpi-val green">{top_mcap_co}</div>
-        <div class="kpi-sub">${top_mcap:,.0f}B cap</div>
-        <div class="kpi-badge flat">LIVE</div></div>
-      <div class="kpi"><div class="kpi-stripe purple"></div><div class="kpi-icon">⚡</div>
-        <div class="kpi-label">NVIDIA Net Income (TTM)</div>
-        <div class="kpi-val purple">${nvda_ni:.1f}B</div>
-        <div class="kpi-sub">AI boom · {data_label}</div>
-        <div class="kpi-badge up">↑ LIVE</div></div>
-    </div>
-    """, unsafe_allow_html=True)
+      <div class="kpi"><div class="kpi-stripe"></div><div class="kpi-label">Revenue reported</div><div class="kpi-val">{total_str}</div><div class="kpi-sub">{rev_coverage}</div></div>
+      <div class="kpi"><div class="kpi-stripe"></div><div class="kpi-label">Net income reported</div><div class="kpi-val">{net_str}</div><div class="kpi-sub">FY {lyr} · {latest_sl['NetIncome_B'].notna().sum()}/{len(sel_companies)} companies</div></div>
+      <div class="kpi"><div class="kpi-stripe"></div><div class="kpi-label">Highest reported revenue</div><div class="kpi-val">{lead}</div><div class="kpi-sub">{rev_coverage}</div></div>
+      <div class="kpi"><div class="kpi-stripe"></div><div class="kpi-label">Latest market cap subtotal</div><div class="kpi-val">{cap_str}</div><div class="kpi-sub">Yahoo Finance · {len(caps)}/{len(sel_companies)} companies</div></div>
+    </div>""", unsafe_allow_html=True)
 
     sec("Revenue Race & Market Cap", f"{year_range[0]}–{year_range[1]}")
     c1, c2 = st.columns(2)
@@ -122,12 +76,12 @@ def render_cc(
             title=dict(text="Quarterly Revenue ($B)", font=dict(size=13, color='#94a3b8')),
             yaxis_title="Revenue ($B)",
         )
-        st.plotly_chart(fig, use_container_width=True, config={'displayModeBar': False})
+        st.plotly_chart(fig, width="stretch", config={'displayModeBar': False})
     with c2:
-        if not ann_f.empty:
+        if not ann_f.empty and ann_f['MarketCap_B'].notna().any():
             mc_data = ann_f.pivot_table(
                 index='Year', columns='Company', values='MarketCap_B', aggfunc='first'
-            ).fillna(0)
+            )
             fig = go.Figure()
             for co in [c for c in sel_companies if c in mc_data.columns]:
                 fig.add_trace(go.Bar(
@@ -140,9 +94,9 @@ def render_cc(
                 title=dict(text="Market Cap by Year ($B)", font=dict(size=13, color='#94a3b8')),
                 yaxis_title="Market Cap ($B)",
             )
-            st.plotly_chart(fig, use_container_width=True, config={'displayModeBar': False})
+            st.plotly_chart(fig, width="stretch", config={'displayModeBar': False})
         else:
-            st.info("No annual data available for the selected filters.")
+            st.info("Historical market capitalisation is unavailable from the provider. Current market cap is not substituted for earlier years.")
 
     sec("Stock Returns & Profitability", f"{year_range[0]}–{year_range[1]}")
     c1, c2 = st.columns([3, 2])
@@ -163,7 +117,7 @@ def render_cc(
             title=dict(text="Normalised Stock Performance (Base=100)", font=dict(size=13, color='#94a3b8')),
             yaxis_title="Indexed Return",
         )
-        st.plotly_chart(fig, use_container_width=True, config={'displayModeBar': False})
+        st.plotly_chart(fig, width="stretch", config={'displayModeBar': False})
     with c2:
         margin_sl, m_yr = get_latest_slice(ann_f, sel_companies)
         if not margin_sl.empty:
@@ -171,7 +125,7 @@ def render_cc(
             margin_sl['Margin'] = (
                 margin_sl['NetIncome_B'] /
                 margin_sl['Revenue_B'].replace(0, np.nan) * 100
-            ).round(1).fillna(0)
+            ).round(1)
             margin_sl = margin_sl.sort_values('Margin')
             fig = go.Figure(go.Bar(
                 x=margin_sl['Margin'], y=margin_sl['Company'], orientation='h',
@@ -187,7 +141,7 @@ def render_cc(
                 title=dict(text=f"Net Profit Margin {m_yr}", font=dict(size=13, color='#94a3b8')),
                 xaxis_title="Net Margin %",
             )
-            st.plotly_chart(fig, use_container_width=True, config={'displayModeBar': False})
+            st.plotly_chart(fig, width="stretch", config={'displayModeBar': False})
         else:
             st.info("No margin data available for the selected filters.")
 
@@ -195,7 +149,9 @@ def render_cc(
     c1, c2 = st.columns(2)
     with c1:
         treemap_sl, t_yr = get_latest_slice(ann_f, sel_companies)
-        if not treemap_sl.empty and 'Sector' in treemap_sl.columns:
+        if not treemap_sl.empty and 'Sector' in treemap_sl.columns and treemap_sl['NetIncome_B'].notna().any():
+            treemap_sl = treemap_sl.dropna(subset=['Sector','Revenue_B','NetIncome_B'])
+            treemap_sl = treemap_sl[treemap_sl['Revenue_B'] > 0]
             fig = px.treemap(
                 treemap_sl, path=['Sector', 'Company'], values='Revenue_B',
                 color='NetIncome_B',
@@ -211,17 +167,17 @@ def render_cc(
                 title=dict(text=f"Revenue Treemap {t_yr}", font=dict(size=13, color='#94a3b8')),
                 coloraxis_showscale=False,
             )
-            st.plotly_chart(fig, use_container_width=True, config={'displayModeBar': False})
+            st.plotly_chart(fig, width="stretch", config={'displayModeBar': False})
         else:
             st.info("Sector data not available in current dataset.")
     with c2:
         emp_sl, e_yr = get_latest_slice(ann_f, sel_companies)
-        if not emp_sl.empty:
+        if not emp_sl.empty and emp_sl['Employees_K'].notna().any():
             emp_sl = emp_sl.copy()
             emp_sl['RevPerEmp'] = (
                 emp_sl['Revenue_B'] * 1e9 /
                 (emp_sl['Employees_K'].replace(0, np.nan) * 1e3) / 1e6
-            ).round(2).fillna(0)
+            ).round(2)
             emp_sl = emp_sl.sort_values('RevPerEmp')
             fig = go.Figure(go.Bar(
                 x=emp_sl['RevPerEmp'], y=emp_sl['Company'], orientation='h',
@@ -236,6 +192,6 @@ def render_cc(
                 title=dict(text=f"Revenue per Employee {e_yr} ($M)", font=dict(size=13, color='#94a3b8')),
                 xaxis_title="$M per Employee",
             )
-            st.plotly_chart(fig, use_container_width=True, config={'displayModeBar': False})
+            st.plotly_chart(fig, width="stretch", config={'displayModeBar': False})
         else:
             st.info("No employee data available for the selected filters.")

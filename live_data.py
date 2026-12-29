@@ -92,7 +92,7 @@ def get_live_price(ticker: str):
     Fetch the latest trade price, percentage change, and volume for a ticker.
 
     Priority order for price:
-      currentPrice → regularMarketPrice → ask → bid
+      currentPrice → regularMarketPrice
 
     Priority order for change %:
       regularMarketChangePercent → computed from regularMarketPreviousClose
@@ -109,8 +109,7 @@ def get_live_price(ticker: str):
         price = (
             info.get("currentPrice")
             or info.get("regularMarketPrice")
-            or info.get("ask")
-            or info.get("bid")
+
         )
         if price is None:
             return None, None, None
@@ -121,9 +120,10 @@ def get_live_price(ticker: str):
             change_pct = round(float(change_pct), 2)
         else:
             prev = info.get("regularMarketPreviousClose") or info.get("previousClose")
-            change_pct = round((price - prev) / prev * 100, 2) if prev else 0.0
+            change_pct = round((price - prev) / prev * 100, 2) if prev else None
 
-        volume = int(info.get("regularMarketVolume") or info.get("volume") or 0)
+        volume_raw = info.get("regularMarketVolume", info.get("volume"))
+        volume = int(volume_raw) if volume_raw is not None else None
         return price, change_pct, volume
     except Exception:
         return None, None, None
@@ -134,7 +134,7 @@ def get_multi_live_prices(tickers: list = None) -> dict:
     Fetch live prices for multiple tickers in a single call.
 
     Iterates over each ticker and calls get_live_price().  Missing or failed
-    lookups default to 0.0 / 0 so callers never receive None values.
+    lookups return None rather than fabricated zero values.
 
     Args:
         tickers (list[str] | None): Ticker symbols to fetch.  Defaults to
@@ -156,9 +156,9 @@ def get_multi_live_prices(tickers: list = None) -> dict:
         price, change, vol = get_live_price(ticker)
         company = COMPANIES.get(ticker, ticker)
         result[company] = {
-            "price":      price  if price  is not None else 0.0,
-            "change_pct": change if change is not None else 0.0,
-            "volume":     vol    if vol    is not None else 0,
+            "price":      price,
+            "change_pct": change,
+            "volume":     vol,
         }
     return result
 

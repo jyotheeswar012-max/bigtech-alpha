@@ -43,7 +43,7 @@ def render_re(ann_df, q_df, sel_companies, year_range, COLORS, PL, sec, sf, hex_
             title=dict(text="Annual Revenue ($B) — All Companies", font=dict(size=13, color='#94a3b8')),
             yaxis_title="Revenue ($B)",
         )
-        st.plotly_chart(fig, use_container_width=True, config={'displayModeBar': False})
+        st.plotly_chart(fig, width="stretch", config={'displayModeBar': False})
 
         sec("Quarterly Revenue — Combined", f"{year_range[0]}–{year_range[1]}")
         fig2 = go.Figure()
@@ -61,7 +61,7 @@ def render_re(ann_df, q_df, sel_companies, year_range, COLORS, PL, sec, sf, hex_
             title=dict(text="Quarterly Revenue ($B) — All Companies", font=dict(size=13, color='#94a3b8')),
             yaxis_title="Revenue ($B)",
         )
-        st.plotly_chart(fig2, use_container_width=True, config={'displayModeBar': False})
+        st.plotly_chart(fig2, width="stretch", config={'displayModeBar': False})
 
         sec("Quarterly Revenue — Per Company", f"{year_range[0]}–{year_range[1]}")
         active_cos = [co for co in sel_companies if not q_f[q_f['Company'] == co].empty]
@@ -97,7 +97,7 @@ def render_re(ann_df, q_df, sel_companies, year_range, COLORS, PL, sec, sf, hex_
                                        font=dict(size=12, color=color)),
                             yaxis_title="$B", margin=dict(l=10, r=10, t=40, b=10),
                         )
-                        st.plotly_chart(fig, use_container_width=True, config={'displayModeBar': False})
+                        st.plotly_chart(fig, width="stretch", config={'displayModeBar': False})
         else:
             st.info("No quarterly data available for the selected filters.")
 
@@ -120,7 +120,7 @@ def render_re(ann_df, q_df, sel_companies, year_range, COLORS, PL, sec, sf, hex_
                 title=dict(text="Net Income ($B)", font=dict(size=13, color='#94a3b8')),
                 yaxis_title="Net Income ($B)",
             )
-            st.plotly_chart(fig, use_container_width=True, config={'displayModeBar': False})
+            st.plotly_chart(fig, width="stretch", config={'displayModeBar': False})
         with c2:
             margin_data = []
             for co in sel_companies:
@@ -148,6 +148,6 @@ def render_re(ann_df, q_df, sel_companies, year_range, COLORS, PL, sec, sf, hex_
                     title=dict(text="Net Profit Margin (%)", font=dict(size=13, color='#94a3b8')),
                     yaxis_title="Net Margin %",
                 )
-                st.plotly_chart(fig, use_container_width=True, config={'displayModeBar': False})
+                st.plotly_chart(fig, width="stretch", config={'displayModeBar': False})
             else:
                 st.info("No margin data available for the selected filters.")

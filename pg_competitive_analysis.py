@@ -1,6 +1,6 @@
 """
 Page 4 — Competitive Analysis
-Three tabs: Head-to-Head (table + radar), Market Share (pie charts),
+Three tabs: Head-to-Head (table + radar), Share of tracked companies (pie charts),
 Efficiency (margin + rev/employee).
 
 Public API:
@@ -19,7 +19,7 @@ def render_ca(ann_df, sel_companies, sel_year, COLORS, PL, sec, sf, hex_to_rgba)
         (ann_df['Year'] == sel_year)
     ]
 
-    tab1, tab2, tab3 = st.tabs(["🥊 Head-to-Head", "📊 Market Share", "⚡ Efficiency"])
+    tab1, tab2, tab3 = st.tabs(["🥊 Head-to-Head", "📊 Share of tracked companies", "⚡ Efficiency"])
 
     with tab1:
         sec("Key Metrics Comparison", str(sel_year))
@@ -31,11 +31,11 @@ def render_ca(ann_df, sel_companies, sel_year, COLORS, PL, sec, sf, hex_to_rgba)
             ]
             st.dataframe(
                 ann_f[display_cols].set_index('Company').style.format("{:.2f}"),
-                use_container_width=True,
+                width="stretch",
             )
 
             sec("Radar Chart", str(sel_year))
-            metrics = [c for c in ['Revenue_B', 'NetIncome_B', 'MarketCap_B'] if c in ann_f.columns]
+            metrics = [c for c in ['Revenue_B', 'NetIncome_B', 'MarketCap_B'] if c in ann_f.columns and ann_f[c].notna().any()]
             if metrics:
                 fig = go.Figure()
                 for _, row in ann_f.iterrows():
@@ -56,12 +56,12 @@ def render_ca(ann_df, sel_companies, sel_year, COLORS, PL, sec, sf, hex_to_rgba)
                     title=dict(text=f"Normalised Metrics Radar {sel_year}",
                                font=dict(size=13, color='#94a3b8')),
                 )
-                st.plotly_chart(fig, use_container_width=True, config={'displayModeBar': False})
+                st.plotly_chart(fig, width="stretch", config={'displayModeBar': False})
         else:
             st.info(f"No data available for {sel_year}.")
 
     with tab2:
-        sec("Revenue & Market Cap Share", str(sel_year))
+        sec("Shares among selected companies", str(sel_year))
         if not ann_f.empty:
             c1, c2 = st.columns(2)
             with c1:
@@ -75,9 +75,9 @@ def render_ca(ann_df, sel_companies, sel_year, COLORS, PL, sec, sf, hex_to_rgba)
                 ))
                 sf(fig, 340, legend=False).update_layout(
                     title=dict(text=f"Revenue Share {sel_year}", font=dict(size=13, color='#94a3b8')))
-                st.plotly_chart(fig, use_container_width=True, config={'displayModeBar': False})
+                st.plotly_chart(fig, width="stretch", config={'displayModeBar': False})
             with c2:
-                if 'MarketCap_B' in ann_f.columns:
+                if 'MarketCap_B' in ann_f.columns and ann_f['MarketCap_B'].notna().any():
                     fig = go.Figure(go.Pie(
                         labels=ann_f['Company'], values=ann_f['MarketCap_B'],
                         hole=0.45, textinfo='label+percent',
@@ -89,7 +89,7 @@ def render_ca(ann_df, sel_companies, sel_year, COLORS, PL, sec, sf, hex_to_rgba)
                     sf(fig, 340, legend=False).update_layout(
                         title=dict(text=f"Market Cap Share {sel_year}",
                                    font=dict(size=13, color='#94a3b8')))
-                    st.plotly_chart(fig, use_container_width=True, config={'displayModeBar': False})
+                    st.plotly_chart(fig, width="stretch", config={'displayModeBar': False})
                 else:
                     st.info("Market cap data not available for the selected year.")
         else:
@@ -103,10 +103,10 @@ def render_ca(ann_df, sel_companies, sel_year, COLORS, PL, sec, sf, hex_to_rgba)
                 eff['RevPerEmp'] = (
                     eff['Revenue_B'] * 1e9 /
                     (eff['Employees_K'].replace(0, np.nan) * 1e3) / 1e6
-                ).round(2).fillna(0)
+                ).round(2)
             eff['NetMargin'] = (
                 eff['NetIncome_B'] / eff['Revenue_B'].replace(0, np.nan) * 100
-            ).round(1).fillna(0)
+            ).round(1)
 
             c1, c2 = st.columns(2)
             with c1:
@@ -124,9 +124,9 @@ def render_ca(ann_df, sel_companies, sel_year, COLORS, PL, sec, sf, hex_to_rgba)
                     title=dict(text=f"Net Margin {sel_year}", font=dict(size=13, color='#94a3b8')),
                     xaxis_title="Net Margin %",
                 )
-                st.plotly_chart(fig, use_container_width=True, config={'displayModeBar': False})
+                st.plotly_chart(fig, width="stretch", config={'displayModeBar': False})
             with c2:
-                if 'RevPerEmp' in eff.columns:
+                if 'RevPerEmp' in eff.columns and eff['RevPerEmp'].notna().any():
                     eff_s2 = eff.sort_values('RevPerEmp')
                     fig    = go.Figure(go.Bar(
                         x=eff_s2['RevPerEmp'], y=eff_s2['Company'], orientation='h',
@@ -142,7 +142,7 @@ def render_ca(ann_df, sel_companies, sel_year, COLORS, PL, sec, sf, hex_to_rgba)
                                    font=dict(size=13, color='#94a3b8')),
                         xaxis_title="$M per Employee",
                     )
-                    st.plotly_chart(fig, use_container_width=True, config={'displayModeBar': False})
+                    st.plotly_chart(fig, width="stretch", config={'displayModeBar': False})
                 else:
                     st.info("Employee data not available for the selected year.")
         else:

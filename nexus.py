@@ -32,7 +32,7 @@ from constants import (
 )
 
 st.set_page_config(
-    page_title="BIGTECH ALPHA", page_icon="🚀",
+    page_title="BigTech Alpha | Market intelligence", page_icon="📈",
     layout="wide", initial_sidebar_state="expanded"
 )
 
@@ -168,20 +168,23 @@ section[data-testid="stSidebar"]{min-width:240px!important;max-width:280px!impor
 </style>
 """, unsafe_allow_html=True)
 
+from design import apply_design, hero, market_pulse, compare_history
+apply_design()
+
 PL = dict(
-    paper_bgcolor="#1a1d27", plot_bgcolor="#13161f",
-    font=dict(family="Inter", color="#94a3b8", size=11),
+    paper_bgcolor="#111b2a", plot_bgcolor="#111b2a",
+    font=dict(family="Inter", color="#b9c9db", size=12),
     xaxis=dict(gridcolor="rgba(255,255,255,0.05)", zerolinecolor="rgba(255,255,255,0.08)", color="#64748b"),
     yaxis=dict(gridcolor="rgba(255,255,255,0.05)", zerolinecolor="rgba(255,255,255,0.08)", color="#64748b"),
-    margin=dict(l=10, r=10, t=44, b=10),
+    margin=dict(l=22, r=22, t=54, b=22),
     legend=dict(bgcolor="rgba(0,0,0,0)", borderwidth=1,
                 font=dict(size=10, color="#94a3b8"), orientation='h', y=1.12),
 )
 
 PAGE_NAMES = [
-    "🏠  Command Center", "📈  Stock Performance", "💰  Revenue & Earnings",
-    "🏆  Competitive Analysis", "🔬  Deep Analytics",
-    "🤖  AI Insight Engine", "📡  Live Dashboard",
+    "Overview", "Stock performance", "Revenue & earnings",
+    "Company comparison", "Risk & analytics",
+    "Data insights", "Market quotes",
 ]
 PAGE_CC, PAGE_SP, PAGE_RE, PAGE_CA, PAGE_DA, PAGE_AI, PAGE_LD = range(7)
 
@@ -284,64 +287,62 @@ def load_live_fundamentals():
         return pd.DataFrame()
 
 
+def select_dataset(provider, reference, mode, required):
+    """Do not blend unverified bundled observations into provider data."""
+    if mode == "Bundled reference":
+        return reference.copy(), "Bundled reference (unverified)"
+    if provider is not None and not provider.empty and set(required).issubset(provider.columns):
+        return provider.copy(), "Yahoo Finance"
+    if mode == "Provider only":
+        return reference.iloc[:0].copy(), "Unavailable"
+    return reference.copy(), "Bundled reference (unverified)"
+
+
 @st.cache_data(ttl=DATA_TTL["merged_pipeline"], show_spinner=False)
-def build_merged_data():
+def build_merged_data(mode):
     q_csv, ann_csv, price_csv = load_csv()
-    live_ann = load_live_annual()
-    live_q   = load_live_quarterly()
-    live_p   = load_live_prices()
-
-    if _live_ok and not live_ann.empty:
-        ann_df = merge_with_csv(live_ann, ann_csv, ['Company', 'Year'])
-        ann_df['Year']        = ann_df['Year'].astype(int)
-        ann_csv_typed         = ann_csv.copy()
-        ann_csv_typed['Year'] = ann_csv_typed['Year'].astype(int)
-        ghost_cols = [
-            c for c in ann_csv_typed.columns
-            if c not in ('Company', 'Year')
-            and c in ann_df.columns
-            and ann_df[c].isna().any()
-            and ann_csv_typed[c].notna().any()
-        ]
-        if ghost_cols:
-            csv_patch = ann_csv_typed[['Company', 'Year'] + ghost_cols].copy()
-            ann_df = ann_df.merge(
-                csv_patch, on=['Company', 'Year'], how='left', suffixes=('', '_csv')
-            )
-            for col in ghost_cols:
-                csv_col = f'{col}_csv'
-                if csv_col in ann_df.columns:
-                    ann_df[col] = ann_df[col].fillna(ann_df[csv_col])
-                    ann_df.drop(columns=[csv_col], inplace=True)
+    if mode == "Bundled reference":
+        live_ann = live_q = live_p = pd.DataFrame()
     else:
-        ann_df = ann_csv.copy()
-
-    if _live_ok and not live_q.empty:
-        lq = live_q.copy(); lq['Quarter'] = pd.to_datetime(lq['Quarter'])
-        cq = q_csv.copy();  cq['Quarter'] = pd.to_datetime(cq['Quarter'])
-        q_df = merge_with_csv(lq, cq, ['Company', 'Quarter'])
-    else:
-        q_df = q_csv.copy()
-
-    if _live_ok and not live_p.empty:
-        lp = live_p.copy(); lp['Date'] = pd.to_datetime(lp['Date'])
-        cp = price_csv.copy(); cp['Date'] = pd.to_datetime(cp['Date'])
-        price_df = merge_with_csv(lp, cp, ['Company', 'Date'])
-    else:
-        price_df = price_csv.copy()
-
-    if 'Date' not in price_df.columns and price_df.index.name == 'Date':
-        price_df = price_df.reset_index()
-
-    q_df['Quarter']  = pd.to_datetime(q_df['Quarter'])
-    _dt = pd.to_datetime(price_df['Date'])
-    price_df['Date'] = _dt.dt.tz_convert(None) if _dt.dt.tz is not None else _dt
-    ann_df['Year']   = ann_df['Year'].astype(int)
-    return ann_df, q_df, price_df
+        live_ann, live_q, live_p = load_live_annual(), load_live_quarterly(), load_live_prices()
+    # The provider helper appends a TTM estimate labeled calendar year and
+    # repeats today's market cap/headcount over past years. Never chart these
+    # as historical fiscal-year observations.
+    if not live_ann.empty:
+        live_ann = live_ann.copy()
+        if "is_ttm" in live_ann:
+            live_ann = live_ann[~live_ann["is_ttm"].fillna(False).astype(bool)]
+        for col in ("MarketCap_B", "Employees_K"):
+            live_ann[col] = np.nan
+    ann_df, a_src = select_dataset(live_ann, ann_csv, mode, ["Company","Year","Revenue_B","NetIncome_B"])
+    q_df, q_src = select_dataset(live_q, q_csv, mode, ["Company","Quarter","Revenue_B","NetIncome_B"])
+    price_df, p_src = select_dataset(live_p, price_csv, mode, ["Company","Date","Price"])
+    q_df["Quarter"] = pd.to_datetime(q_df["Quarter"])
+    price_df["Date"] = pd.to_datetime(price_df["Date"], utc=True).dt.tz_localize(None)
+    ann_df["Year"] = ann_df["Year"].astype(int)
+    return ann_df, q_df, price_df, (a_src, q_src, p_src)
 
 
-ann_df, q_df, price_df = build_merged_data()
-fund_df = load_live_fundamentals()
+# Settings appear on every page; reference mode can be used without network calls.
+with st.sidebar:
+    st.markdown('<div class="logo-wrap"><div class="logo-text">◈ BIGTECH ALPHA</div><div class="logo-sub">MARKET INTELLIGENCE</div></div>', unsafe_allow_html=True)
+    for i, label in enumerate(PAGE_NAMES):
+        if st.button(label, key=f"nav_{i}", type="primary" if st.session_state.page_idx == i else "secondary", width="stretch"):
+            nav_to(i)
+            st.rerun()
+    st.markdown('<div class="h-divider"></div>', unsafe_allow_html=True)
+    st.caption("FILTERS")
+    sel_companies = st.multiselect("Companies", ALL_COMPANIES, default=ALL_COMPANIES)
+    if not sel_companies:
+        sel_companies = ALL_COMPANIES
+    mode = st.radio("Data source", ["Automatic","Provider only","Bundled reference"], help="Automatic uses Yahoo Finance where a dataset is available; otherwise uses explicitly labeled bundled reference data. Provider only never substitutes bundled data.")
+    if st.button("Refresh data", width="stretch"):
+        st.cache_data.clear()
+        st.rerun()
+
+with st.spinner("Loading financial datasets…"):
+    ann_df, q_df, price_df, sources = build_merged_data(mode)
+    fund_df = load_live_fundamentals() if mode != "Bundled reference" and st.session_state.page_idx == PAGE_CC else pd.DataFrame()
 
 
 def best_common_year(df, all_cos=None):
@@ -359,20 +360,20 @@ def best_common_year(df, all_cos=None):
 
 def get_latest_slice(df, companies, fallback_year=None):
     if df.empty:
-        return pd.DataFrame(), fallback_year or 2025
+        return df.iloc[:0].copy(), fallback_year or 2025
     sub = df[df['Company'].isin(companies)]
     if sub.empty:
-        return pd.DataFrame(), fallback_year or 2025
+        return df.iloc[:0].copy(), fallback_year or 2025
     yr = best_common_year(sub, companies) if fallback_year is None else fallback_year
     return sub[sub['Year'] == yr].copy(), yr
 
 
 COMMON_LATEST_YEAR = best_common_year(ann_df)
-SLIDER_MIN = int(ann_df['Year'].min()) if not ann_df.empty else 2020
-SLIDER_MAX = COMMON_LATEST_YEAR
+SLIDER_MIN = min([int(ann_df["Year"].min()) if not ann_df.empty else 2020, int(price_df["Date"].min().year) if not price_df.empty else 2020])
+SLIDER_MAX = max(COMMON_LATEST_YEAR, int(price_df["Date"].max().year) if not price_df.empty else COMMON_LATEST_YEAR)
 if SLIDER_MIN >= SLIDER_MAX:
     SLIDER_MAX = SLIDER_MIN + 1
-ALL_YEARS = list(range(SLIDER_MIN, SLIDER_MAX + 1))
+ALL_YEARS = sorted(ann_df["Year"].unique().tolist()) if not ann_df.empty else [COMMON_LATEST_YEAR]
 
 _HELPERS = dict(
     sec=sec, sf=sf, hex_to_rgba=hex_to_rgba,
@@ -382,41 +383,11 @@ _HELPERS = dict(
 
 
 with st.sidebar:
-    st.markdown("""
-    <div class="logo-wrap">
-      <div style="font-size:2rem;margin-bottom:0.35rem;">🚀</div>
-      <div class="logo-text">BIGTECH ALPHA</div>
-      <div class="logo-sub">BIG TECH INTELLIGENCE · v6.2</div>
-    </div>
-    <div class="h-divider"></div>
-    """, unsafe_allow_html=True)
-
-    st.markdown("<div style='font-size:0.6rem;letter-spacing:0.12em;text-transform:uppercase;color:#fff;font-weight:600;margin-bottom:0.5rem;'>Navigation</div>", unsafe_allow_html=True)
-    for i, label in enumerate(PAGE_NAMES):
-        is_active = (st.session_state.page_idx == i)
-        if st.button(label, key=f"nav_{i}", type="primary" if is_active else "secondary"):
-            nav_to(i)
-            st.rerun()
-
-    st.markdown("<div class='h-divider'></div>", unsafe_allow_html=True)
-    st.markdown("<div style='font-size:0.6rem;letter-spacing:0.12em;text-transform:uppercase;color:#fff;font-weight:600;margin-bottom:0.5rem;'>Filter Companies</div>", unsafe_allow_html=True)
-    sel_companies = st.multiselect("Companies", ALL_COMPANIES, default=ALL_COMPANIES, label_visibility="collapsed")
-    if not sel_companies:
-        sel_companies = ALL_COMPANIES
-
-    st.markdown("<div class='h-divider'></div>", unsafe_allow_html=True)
-    data_src     = "Live Data" if (_live_ok and not ann_df.empty) else "CSV Fallback"
-    price_latest = price_df['Date'].max().strftime("%Y-%m-%d") if not price_df.empty else "—"
-    st.markdown(
-        f"<div style='font-size:0.6rem;opacity:0.5;line-height:2;'>"
-        f"🕐 {datetime.now().strftime('%H:%M:%S')}<br>"
-        f"📡 {data_src}<br>"
-        f"📅 Latest year: {COMMON_LATEST_YEAR}<br>"
-        f"📈 Prices to: {price_latest}<br>"
-        f"🗂 {len(q_df)+len(ann_df)+len(price_df):,} records"
-        f"</div>",
-        unsafe_allow_html=True,
-    )
+    st.caption("DATA COVERAGE")
+    for title, df, source in zip(("Annual", "Quarterly", "Prices"), (ann_df, q_df, price_df), sources):
+        n = df["Company"].nunique()
+        st.caption(f"{title}: {source} · {n}/8 companies")
+    st.caption("Market data may be delayed. Research and educational use only.")
 
 page_idx = st.session_state.page_idx
 
@@ -432,7 +403,7 @@ def page_header_range(title_html, key_suffix):
             unsafe_allow_html=True)
         yr = st.slider(
             "Year Range", SLIDER_MIN, SLIDER_MAX, (SLIDER_MIN, SLIDER_MAX),
-            label_visibility="collapsed", key=f"yr_range_{key_suffix}",
+            label_visibility="collapsed", key=f"yr_range_{key_suffix}_{mode}",
         )
         st.markdown(
             f'<div style="display:flex;justify-content:flex-end;margin-top:0.1rem;">'
@@ -452,7 +423,7 @@ def page_header_single(title_html, key_suffix):
             unsafe_allow_html=True)
         yr = st.selectbox(
             "Year", options=ALL_YEARS, index=len(ALL_YEARS) - 1,
-            label_visibility="collapsed", key=f"yr_single_{key_suffix}",
+            label_visibility="collapsed", key=f"yr_single_{key_suffix}_{mode}",
         )
         st.markdown(
             f'<div style="display:flex;justify-content:flex-end;margin-top:0.1rem;">'
@@ -461,17 +432,20 @@ def page_header_single(title_html, key_suffix):
     return yr
 
 
-from constants import TICKERS as _TICKERS
-ticker_html = " &nbsp;·&nbsp; ".join([f'<span class="sym">{s}</span>' for s in _TICKERS * 2])
+date_label = f"Price history through {price_df['Date'].max():%d %b %Y}" if not price_df.empty else "No price history available"
 st.markdown(
-    f'<div class="ticker-wrap"><div class="ticker-inner">{ticker_html} &nbsp;&nbsp; {ticker_html}</div></div>',
-    unsafe_allow_html=True,
+    '<div class="alpha-status"><b>US technology equities</b>'
+    + ''.join(f'<span class="source">{title}: {src}</span>' for title,src in zip(("Annual", "Quarterly", "Prices"), sources))
+    + f'<span>{date_label}</span></div>', unsafe_allow_html=True,
 )
-
-
+if any("Bundled" in src for src in sources):
+    st.caption("Bundled reference figures are not independently validated and must not be treated as current market data.")
 if page_idx == PAGE_CC:
     from pg_command_center import render_cc
-    year_range = page_header_range("🏠 Command Center", "cc")
+    hero()
+    market_pulse(price_df, sel_companies, sources[2])
+    compare_history(price_df, sel_companies, sources[2], sf)
+    year_range = page_header_range("Financial overview", "cc")
     render_cc(
         ann_df, q_df, price_df, fund_df,
         sel_companies, year_range,
@@ -481,29 +455,29 @@ if page_idx == PAGE_CC:
 
 elif page_idx == PAGE_SP:
     from pg_stock_performance import render_sp
-    year_range = page_header_range("📈 Stock Performance", "sp")
+    year_range = page_header_range("Stock performance", "sp")
     render_sp(price_df, ann_df, sel_companies, year_range, COLORS, PL, sec, sf)
 
 elif page_idx == PAGE_RE:
     from pg_revenue_earnings import render_re
-    year_range = page_header_range("💰 Revenue & Earnings", "re")
+    year_range = page_header_range("Revenue & earnings", "re")
     render_re(ann_df, q_df, sel_companies, year_range, COLORS, PL, sec, sf, hex_to_rgba)
 
 elif page_idx == PAGE_CA:
     from pg_competitive_analysis import render_ca
-    sel_year = page_header_single("🏆 Competitive Analysis", "ca")
+    sel_year = page_header_single("Company comparison", "ca")
     render_ca(ann_df, sel_companies, sel_year, COLORS, PL, sec, sf, hex_to_rgba)
 
 elif page_idx == PAGE_DA:
     from pg_deep_analytics import render_da
-    year_range = page_header_range("🔬 Deep Analytics", "da")
+    year_range = page_header_range("Risk & analytics", "da")
     render_da(ann_df, price_df, sel_companies, year_range, COLORS, PL, sec, sf)
 
 elif page_idx == PAGE_AI:
     from pg_ai_insights import render_ai
-    sel_year = page_header_single("🤖 AI Insight Engine", "ai")
+    sel_year = page_header_single("Data insights", "ai")
     render_ai(ann_df, sel_companies, sel_year, COLORS, PL, sec, sf)
 
 elif page_idx == PAGE_LD:
     from nexus_ld_page import render_ld
-    render_ld(sel_companies, _live_ok, _autorefresh_ok)
+    render_ld(sel_companies, _live_ok and mode != "Bundled reference", _autorefresh_ok)

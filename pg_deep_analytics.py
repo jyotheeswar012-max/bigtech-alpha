@@ -28,9 +28,9 @@ def render_da(ann_df, price_df, sel_companies, year_range, COLORS, PL, sec, sf):
 
     with tab1:
         sec("Price Return Correlation Matrix", f"{year_range[0]}–{year_range[1]}")
-        pivot = price_df[price_df['Company'].isin(sel_companies)].pivot_table(
+        pivot = p_f.pivot_table(
             index='Date', columns='Company', values='Price')
-        pivot = pivot.ffill().dropna()
+        pivot = pivot.dropna()
         if len(pivot) > 5:
             corr = pivot.pct_change().dropna().corr()
             fig  = go.Figure(go.Heatmap(
@@ -45,22 +45,23 @@ def render_da(ann_df, price_df, sel_companies, year_range, COLORS, PL, sec, sf):
             ))
             sf(fig, 420, legend=False).update_layout(
                 title=dict(text="Daily Return Correlation", font=dict(size=13, color='#94a3b8')))
-            st.plotly_chart(fig, use_container_width=True, config={'displayModeBar': False})
+            st.plotly_chart(fig, width="stretch", config={'displayModeBar': False})
         else:
             st.info("Not enough price data for correlation analysis.")
 
     with tab2:
         sec("Revenue vs Market Cap Regression", f"{year_range[0]}–{year_range[1]}")
-        if not ann_f.empty and len(ann_f) >= 3 and 'MarketCap_B' in ann_f.columns:
-            x = ann_f['Revenue_B'].values
-            y = ann_f['MarketCap_B'].values
+        reg = ann_f.dropna(subset=['Revenue_B','MarketCap_B'])
+        if len(reg) >= 3 and reg['Revenue_B'].nunique() > 1:
+            x = reg['Revenue_B'].values
+            y = reg['MarketCap_B'].values
             if len(x) >= 3:
                 slope, intercept, r, p_val, _ = scipy_stats.linregress(x, y)
                 x_line = np.linspace(x.min(), x.max(), 100)
                 y_line = slope * x_line + intercept
                 fig = go.Figure()
                 for co in sel_companies:
-                    sub = ann_f[ann_f['Company'] == co]
+                    sub = reg[reg['Company'] == co]
                     if sub.empty:
                         continue
                     fig.add_trace(go.Scatter(
@@ -82,7 +83,7 @@ def render_da(ann_df, price_df, sel_companies, year_range, COLORS, PL, sec, sf):
                     ),
                     xaxis_title="Revenue ($B)", yaxis_title="Market Cap ($B)",
                 )
-                st.plotly_chart(fig, use_container_width=True, config={'displayModeBar': False})
+                st.plotly_chart(fig, width="stretch", config={'displayModeBar': False})
         else:
             st.info("Insufficient data for regression (need ≥3 data points with MarketCap).")
 
@@ -118,6 +119,6 @@ def render_da(ann_df, price_df, sel_companies, year_range, COLORS, PL, sec, sf):
                 title=dict(text="YoY Revenue Growth (%)", font=dict(size=13, color='#94a3b8')),
                 yaxis_title="Growth %",
             )
-            st.plotly_chart(fig, use_container_width=True, config={'displayModeBar': False})
+            st.plotly_chart(fig, width="stretch", config={'displayModeBar': False})
         else:
             st.info("Not enough data for YoY growth analysis.")

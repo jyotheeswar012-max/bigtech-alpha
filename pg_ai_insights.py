@@ -17,24 +17,27 @@ def render_ai(ann_df, sel_companies, sel_year, COLORS, PL, sec, sf):
         (ann_df['Year'] == sel_year)
     ]
 
-    sec("Auto-Generated Insights", str(sel_year))
+    sec("Rule-based data insights", str(sel_year))
 
     if ann_f.empty:
         st.info(f"No data available for {sel_year}. Try selecting a different year.")
         return
 
+    st.caption('Descriptive insights computed from the selected financial records. No generative AI or investment recommendations.')
+    if not ann_f['Revenue_B'].notna().any():
+        st.info('Revenue data is unavailable for this selection.')
+        return
     top_rev = ann_f.loc[ann_f['Revenue_B'].idxmax()]
     st.markdown(f"""
     <div class="insight-card">
       <div class="insight-title">💰 Revenue Leader — {top_rev['Company']}</div>
       <div class="insight-body">
         {top_rev['Company']} led all tracked companies in {sel_year} with
-        <strong>${top_rev['Revenue_B']:.1f}B</strong> in annual revenue,
-        representing exceptional scale in the Big Tech landscape.
+        <strong>${top_rev['Revenue_B']:.1f}B</strong> in annual revenue among the available selected companies.
       </div>
     </div>""", unsafe_allow_html=True)
 
-    if 'MarketCap_B' in ann_f.columns:
+    if 'MarketCap_B' in ann_f.columns and ann_f['MarketCap_B'].notna().any():
         top_mc = ann_f.loc[ann_f['MarketCap_B'].idxmax()]
         st.markdown(f"""
         <div class="insight-card" style="border-left-color:#22d3ee;">
@@ -45,7 +48,7 @@ def render_ai(ann_df, sel_companies, sel_year, COLORS, PL, sec, sf):
           </div>
         </div>""", unsafe_allow_html=True)
 
-    if 'NetIncome_B' in ann_f.columns:
+    if 'NetIncome_B' in ann_f.columns and ann_f['NetIncome_B'].notna().any():
         top_ni = ann_f.loc[ann_f['NetIncome_B'].idxmax()]
         margin = top_ni['NetIncome_B'] / top_ni['Revenue_B'] * 100 if top_ni['Revenue_B'] > 0 else 0
         st.markdown(f"""
@@ -66,5 +69,5 @@ def render_ai(ann_df, sel_companies, sel_year, COLORS, PL, sec, sf):
     if len(display_cols) > 1:
         st.dataframe(
             ann_f[display_cols].set_index('Company').style.format("{:.2f}"),
-            use_container_width=True,
+            width="stretch",
         )

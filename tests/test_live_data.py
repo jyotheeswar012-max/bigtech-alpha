@@ -177,11 +177,11 @@ class TestGetMultiLivePrices:
         assert "Microsoft" in result
 
     @patch("live_data.get_live_price", return_value=(None, None, None))
-    def test_none_prices_default_to_zero(self, _mock):
+    def test_missing_prices_remain_unavailable(self, _mock):
         result = ld.get_multi_live_prices(["AAPL"])
-        assert result["Apple"]["price"] == 0.0
-        assert result["Apple"]["change_pct"] == 0.0
-        assert result["Apple"]["volume"] == 0
+        assert result["Apple"]["price"] is None
+        assert result["Apple"]["change_pct"] is None
+        assert result["Apple"]["volume"] is None
 
     @patch("live_data.get_live_price", return_value=(150.0, -0.5, 30_000_000))
     def test_defaults_to_all_tickers_when_none_passed(self, mock_price):
