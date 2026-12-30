@@ -6,6 +6,7 @@ import pandas as pd
 import numpy as np
 from datetime import datetime, timedelta
 import pytz
+from concurrent.futures import ThreadPoolExecutor
 
 # ── All company/colour/sector constants live in constants.py ─────────────────
 from constants import (
@@ -300,13 +301,15 @@ def get_price_history(ticker: str, period: str = "5y", interval: str = "1d") -> 
             Price, Daily_Return, Volume_M, Company.  Empty on error.
     """
     try:
-        df = yf.Ticker(ticker).history(period=period, interval=interval, auto_adjust=True)
+        df = yf.Ticker(ticker).history(period=period, interval=interval, auto_adjust=True, timeout=10)
         if df.empty:
             return pd.DataFrame()
         df.index = _strip_tz(df.index)
         df = df[["Open", "High", "Low", "Close", "Volume"]].copy()
-        df["Daily_Return"] = df["Close"].pct_change() * 100
-        df["Company"]      = COMPANIES[ticker]
+        df = df.dropna(subset=["Close"]).sort_index()
+        df = df[df["Close"].gt(0)]
+        df["Daily_Return"] = df["Close"].pct_change(fill_method=None) * 100
+        df["Company"]      = COMPANIES.get(ticker, ticker)
         df["Price"]        = df["Close"]
         df["Volume_M"]     = (df["Volume"] / 1e6).round(2)
         df = df.reset_index()
@@ -330,7 +333,8 @@ def get_all_price_history(period: str = "5y") -> pd.DataFrame:
         pd.DataFrame: Combined frame with a ``Company`` column to distinguish rows.
             Empty DataFrame if every individual call fails.
     """
-    frames = [get_price_history(t, period=period) for t in TICKERS]
+    with ThreadPoolExecutor(max_workers=3) as pool:
+        frames=list(pool.map(lambda ticker: get_price_history(ticker,period=period),TICKERS))
     frames = [f for f in frames if not f.empty]
     return pd.concat(frames, ignore_index=True) if frames else pd.DataFrame()
 
@@ -362,13 +366,9 @@ def get_quarterly_financials(ticker: str) -> pd.DataFrame:
         if qf is None or qf.empty:
             return pd.DataFrame()
 
-        rev_row = ni_row = None
-        for idx in qf.index:
-            il = str(idx).lower()
-            if rev_row is None and ("total revenue" in il or ("revenue" in il and "cost" not in il)):
-                rev_row = idx
-            if ni_row is None and "net income" in il and "minority" not in il and "loss" not in il:
-                ni_row = idx
+        labels={str(idx).strip().lower():idx for idx in qf.index}
+        rev_row=next((labels[k] for k in ("total revenue","operating revenue","revenue") if k in labels),None)
+        ni_row=next((labels[k] for k in ("net income","net income common stockholders","net income continuous operations") if k in labels),None)
         if rev_row is None:
             return pd.DataFrame()
 
@@ -406,7 +406,8 @@ def get_all_quarterly(tickers: list = None) -> pd.DataFrame:
         pd.DataFrame: Combined quarterly data.  Empty if all calls fail.
     """
     tickers = tickers or TICKERS
-    frames  = [get_quarterly_financials(t) for t in tickers]
+    with ThreadPoolExecutor(max_workers=3) as pool:
+        frames=list(pool.map(get_quarterly_financials,tickers))
     frames  = [f for f in frames if not f.empty]
     return pd.concat(frames, ignore_index=True) if frames else pd.DataFrame()
 
@@ -457,81 +458,37 @@ def get_ttm_as_current_year(ticker: str) -> dict | None:
 
 
 def get_annual_financials(ticker: str) -> pd.DataFrame:
-    """
-    Download and parse annual income-statement data for one ticker.
-
-    Revenue and net income rows are detected by fuzzy label matching
-    (same strategy as get_quarterly_financials).  Market cap and headcount
-    are read from yfinance .info (point-in-time, not historical) and
-    attached to every annual row as a best-effort approximation.
-
-    A TTM row for the current calendar year is automatically appended if the
-    most recent fiscal year in the data is older than the current year
-    (see get_ttm_as_current_year).
-
-    Args:
-        ticker (str): Yahoo Finance ticker symbol.
-
-    Returns:
-        pd.DataFrame: Annual financials with columns [Year, Company, Sector,
-            Revenue_B, NetIncome_B, MarketCap_B, Employees_K, is_ttm],
-            sorted by Year ascending.  Empty DataFrame on error.
-    """
+    """Actual fiscal-year statements only. No synthetic TTM or current cap backfill."""
     try:
-        t  = yf.Ticker(ticker)
+        t = yf.Ticker(ticker)
         af = getattr(t, "income_stmt", None)
-        if af is None or (hasattr(af, "empty") and af.empty):
+        if af is None or af.empty:
             af = t.financials
         if af is None or af.empty:
             return pd.DataFrame()
-
-        info = t.info
         name = COMPANIES[ticker]
-
-        rev_row = ni_row = None
-        for idx in af.index:
-            il = str(idx).lower()
-            if rev_row is None and ("total revenue" in il or ("revenue" in il and "cost" not in il)):
-                rev_row = idx
-            if ni_row is None and "net income" in il and "minority" not in il and "loss" not in il:
-                ni_row = idx
+        # Prefer exact standardized statement rows, then well-defined aliases.
+        def choose(labels):
+            lookup = {str(x).strip().lower(): x for x in af.index}
+            return next((lookup[key] for key in labels if key in lookup), None)
+        rev_row = choose(["total revenue", "operating revenue", "revenue"])
+        ni_row = choose(["net income", "net income common stockholders", "net income continuous operations"])
         if rev_row is None:
             return pd.DataFrame()
-
-        mc_now  = (info.get("marketCap")         or 0) / 1e9
-        emp_now = (info.get("fullTimeEmployees") or 0) / 1e3
-
-        rows = []
+        rows=[]
         for col in af.columns:
-            try:
-                year = pd.Timestamp(col).year
-            except Exception:
+            date=pd.to_datetime(col,errors="coerce")
+            if pd.isna(date):
                 continue
-            rev = af.loc[rev_row, col]
-            ni  = af.loc[ni_row,  col] if ni_row else None
-            rows.append({
-                "Year":        year,
-                "Company":     name,
-                "Sector":      SECTOR_MAP.get(name, "Tech"),
-                "Revenue_B":   round(float(rev) / 1e9, 2) if pd.notna(rev) else None,
-                "NetIncome_B": round(float(ni)  / 1e9, 2) if (ni is not None and pd.notna(ni)) else None,
-                "MarketCap_B": round(mc_now, 2),
-                "Employees_K": round(emp_now, 1),
-                "is_ttm":      False,
-            })
-        df = pd.DataFrame(rows).dropna(subset=["Revenue_B"])
-        df = df.sort_values("Year").reset_index(drop=True)
-
-        current_year = datetime.now().year
-        if current_year not in df["Year"].values:
-            ttm_row = get_ttm_as_current_year(ticker)
-            if ttm_row is not None:
-                df = pd.concat(
-                    [df, pd.DataFrame([ttm_row])],
-                    ignore_index=True
-                ).sort_values("Year").reset_index(drop=True)
-
-        return df
+            rev=af.loc[rev_row,col]
+            ni=af.loc[ni_row,col] if ni_row is not None else None
+            if not pd.notna(rev):
+                continue
+            rows.append({"Year":date.year,"FiscalEnd":date,"Company":name,"Sector":SECTOR_MAP.get(name,"Tech"),
+                         "Revenue_B":round(float(rev)/1e9,2),"NetIncome_B":round(float(ni)/1e9,2) if pd.notna(ni) else None,
+                         "MarketCap_B":np.nan,"Employees_K":np.nan,"is_ttm":False})
+        if not rows: return pd.DataFrame()
+        return pd.DataFrame(rows).sort_values("FiscalEnd").drop_duplicates(["Company","Year"],keep="last").reset_index(drop=True)
     except Exception:
         return pd.DataFrame()
 
@@ -548,7 +505,8 @@ def get_all_annual(tickers: list = None) -> pd.DataFrame:
         pd.DataFrame: Combined annual data.  Empty if all calls fail.
     """
     tickers = tickers or TICKERS
-    frames  = [get_annual_financials(t) for t in tickers]
+    with ThreadPoolExecutor(max_workers=3) as pool:
+        frames=list(pool.map(get_annual_financials,tickers))
     frames  = [f for f in frames if not f.empty]
     return pd.concat(frames, ignore_index=True) if frames else pd.DataFrame()
 

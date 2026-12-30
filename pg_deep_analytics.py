@@ -14,7 +14,7 @@ import plotly.graph_objects as go
 from scipy import stats as scipy_stats
 
 
-def render_da(ann_df, price_df, sel_companies, year_range, COLORS, PL, sec, sf):
+def render_da(ann_df, price_df, sel_companies, year_range, COLORS, PL, sec, sf, snapshot=None):
     ann_f = ann_df[
         (ann_df['Company'].isin(sel_companies)) &
         (ann_df['Year'].between(*year_range))
@@ -24,7 +24,7 @@ def render_da(ann_df, price_df, sel_companies, year_range, COLORS, PL, sec, sf):
         (price_df['Date'].dt.year.between(*year_range))
     ]
 
-    tab1, tab2, tab3 = st.tabs(["📈 Correlation", "📉 Regression", "🔍 Factor Analysis"])
+    tab1, tab2, tab3 = st.tabs(["Correlation", "Valuation relationship", "Revenue growth"])
 
     with tab1:
         sec("Price Return Correlation Matrix", f"{year_range[0]}–{year_range[1]}")
@@ -50,43 +50,24 @@ def render_da(ann_df, price_df, sel_companies, year_range, COLORS, PL, sec, sf):
             st.info("Not enough price data for correlation analysis.")
 
     with tab2:
-        sec("Revenue vs Market Cap Regression", f"{year_range[0]}–{year_range[1]}")
-        reg = ann_f.dropna(subset=['Revenue_B','MarketCap_B'])
-        if len(reg) >= 3 and reg['Revenue_B'].nunique() > 1:
-            x = reg['Revenue_B'].values
-            y = reg['MarketCap_B'].values
-            if len(x) >= 3:
-                slope, intercept, r, p_val, _ = scipy_stats.linregress(x, y)
-                x_line = np.linspace(x.min(), x.max(), 100)
-                y_line = slope * x_line + intercept
-                fig = go.Figure()
-                for co in sel_companies:
-                    sub = reg[reg['Company'] == co]
-                    if sub.empty:
-                        continue
-                    fig.add_trace(go.Scatter(
-                        x=sub['Revenue_B'], y=sub['MarketCap_B'],
-                        mode='markers+text', name=co,
-                        text=sub['Year'].astype(str), textposition='top center',
-                        marker=dict(color=COLORS.get(co, '#818cf8'), size=10),
-                        hovertemplate=f'<b>{co}</b><br>Rev: $%{{x:.1f}}B<br>MCap: $%{{y:.1f}}B<extra></extra>',
-                    ))
-                fig.add_trace(go.Scatter(
-                    x=x_line, y=y_line, mode='lines',
-                    name=f'Fit (R²={r**2:.2f})',
-                    line=dict(color='rgba(129,140,248,0.5)', width=2, dash='dash'),
-                ))
-                sf(fig, 400).update_layout(
-                    title=dict(
-                        text=f"Revenue vs Market Cap | R²={r**2:.3f} p={p_val:.3f}",
-                        font=dict(size=13, color='#94a3b8'),
-                    ),
-                    xaxis_title="Revenue ($B)", yaxis_title="Market Cap ($B)",
-                )
-                st.plotly_chart(fig, width="stretch", config={'displayModeBar': False})
+        sec("TTM revenue vs current market cap")
+        from market_core import number
+        rows=[]
+        for co in sel_companies:
+            q=(snapshot or {}).get(co,{})
+            rev=number(q.get("revenue_B"),True);cap=number(q.get("marketCap_B"),True)
+            if rev is not None and cap is not None: rows.append((co,rev,cap))
+        if len(rows)>=3 and len(set(x[1] for x in rows))>=2:
+            x=np.array([r[1] for r in rows]);y=np.array([r[2] for r in rows])
+            slope, intercept, r, p_val, _=scipy_stats.linregress(x,y)
+            xx=np.linspace(x.min(),x.max(),80)
+            fig=go.Figure(go.Scatter(x=x,y=y,text=[r[0] for r in rows],mode="markers+text",textposition="top center",marker=dict(size=12,color=[COLORS[r[0]] for r in rows]),name="Selected companies"))
+            fig.add_scatter(x=xx,y=slope*xx+intercept,mode="lines",line=dict(dash="dot",color="#a8d9fe"),name=f"Descriptive fit · R²={r*r:.2f}")
+            sf(fig,400).update_layout(xaxis_title="TTM revenue ($B)",yaxis_title="Latest market cap ($B)")
+            st.plotly_chart(fig,width="stretch",config={"displayModeBar":False})
+            st.caption(f"Yahoo Finance snapshot · {len(rows)} companies · cross-sectional relationship, not a forecast or historical regression.")
         else:
-            st.info("Insufficient data for regression (need ≥3 data points with MarketCap).")
-
+            st.info("Current provider revenue and market cap are required for at least three companies.")
     with tab3:
         sec("YoY Revenue Growth Rates", f"{year_range[0]}–{year_range[1]}")
         growth_rows = []
@@ -94,7 +75,7 @@ def render_da(ann_df, price_df, sel_companies, year_range, COLORS, PL, sec, sf):
             sub = ann_df[ann_df['Company'] == co].sort_values('Year').copy()
             if len(sub) < 2:
                 continue
-            sub['YoY_Growth'] = sub['Revenue_B'].pct_change() * 100
+            sub['YoY_Growth'] = sub['Revenue_B'].pct_change(fill_method=None).where(sub['Year'].diff().eq(1)) * 100
             for _, row in sub.iterrows():
                 if pd.notna(row['YoY_Growth']) and year_range[0] <= row['Year'] <= year_range[1]:
                     growth_rows.append({

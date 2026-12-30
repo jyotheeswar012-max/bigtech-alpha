@@ -19,7 +19,7 @@ def render_ca(ann_df, sel_companies, sel_year, COLORS, PL, sec, sf, hex_to_rgba)
         (ann_df['Year'] == sel_year)
     ]
 
-    tab1, tab2, tab3 = st.tabs(["🥊 Head-to-Head", "📊 Share of tracked companies", "⚡ Efficiency"])
+    tab1, tab2, tab3 = st.tabs(["Financial comparison", "Revenue contribution", "Profitability"])
 
     with tab1:
         sec("Key Metrics Comparison", str(sel_year))
@@ -91,7 +91,7 @@ def render_ca(ann_df, sel_companies, sel_year, COLORS, PL, sec, sf, hex_to_rgba)
                                    font=dict(size=13, color='#94a3b8')))
                     st.plotly_chart(fig, width="stretch", config={'displayModeBar': False})
                 else:
-                    st.info("Market cap data not available for the selected year.")
+                    st.caption("Historical market cap is not available. See Financial landscape for the current valuation comparison.")
         else:
             st.info(f"No data for {sel_year}.")
 
@@ -144,6 +144,6 @@ def render_ca(ann_df, sel_companies, sel_year, COLORS, PL, sec, sf, hex_to_rgba)
                     )
                     st.plotly_chart(fig, width="stretch", config={'displayModeBar': False})
                 else:
-                    st.info("Employee data not available for the selected year.")
+                    st.caption("Historical headcount is unavailable. Current headcount is not substituted into this year.")
         else:
             st.info(f"No data for {sel_year}.")

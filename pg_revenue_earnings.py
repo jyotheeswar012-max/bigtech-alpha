@@ -24,7 +24,7 @@ def render_re(ann_df, q_df, sel_companies, year_range, COLORS, PL, sec, sf, hex_
         (q_df['Quarter'].dt.year.between(*year_range))
     ]
 
-    tab1, tab2 = st.tabs(["📊 Revenue Trends", "💵 Earnings & Margins"])
+    tab1, tab2 = st.tabs(["Revenue trends", "Earnings & margins"])
 
     with tab1:
         sec("Annual Revenue Growth", f"{year_range[0]}–{year_range[1]}")

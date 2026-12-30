@@ -3,8 +3,8 @@ showSidebarNavigation = false
 
 [theme]
 base = "dark"
-primaryColor = "#77e8c8"
-backgroundColor = "#0b111d"
-secondaryBackgroundColor = "#111b2a"
+primaryColor = "#99cfee"
+backgroundColor = "#0d1420"
+secondaryBackgroundColor = "#151e2d"
 textColor = "#eff5fc"
 font = "sans serif"

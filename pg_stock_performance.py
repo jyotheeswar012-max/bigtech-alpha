@@ -20,15 +20,15 @@ def render_sp(price_df, ann_df, sel_companies, year_range, COLORS, PL, sec, sf):
         (price_df['Date'].dt.year.between(*year_range))
     ]
 
-    if 'Daily_Return' not in p_f.columns and not p_f.empty:
+    if not p_f.empty:
         p_f = p_f.copy()
         p_f['Daily_Return'] = (
             p_f.sort_values('Date')
                .groupby('Company')['Price']
-               .pct_change() * 100
+               .pct_change(fill_method=None) * 100
         )
 
-    tab1, tab2, tab3 = st.tabs(["📊 Price History", "📉 Volatility & Risk", "🎯 Return Analysis"])
+    tab1, tab2, tab3 = st.tabs(["Price history", "Volatility & risk", "Return analysis"])
 
     with tab1:
         if sel_companies:
@@ -101,9 +101,9 @@ def render_sp(price_df, ann_df, sel_companies, year_range, COLORS, PL, sec, sf):
                     continue
                 stats_rows.append({
                     'Company': co,
-                    'Ann. Return %':     round(ret.mean() * 252, 2),
+                    'Ann. arithmetic mean %': round(ret.mean() * 252, 2),
                     'Ann. Volatility %': round(ret.std() * np.sqrt(252), 2),
-                    'Sharpe (rf=0)':     round(ret.mean() / ret.std() * np.sqrt(252), 2) if ret.std() > 0 else 0,
+                    'Sharpe (rf=0)':     round(ret.mean() / ret.std() * np.sqrt(252), 2) if ret.std() > 0 else None,
                     'Max Drawdown %':    round((sub['Price'] / sub['Price'].cummax() - 1).min() * 100, 2),
                     'Skewness':          round(float(scipy_stats.skew(ret)), 3),
                     'Kurtosis':          round(float(scipy_stats.kurtosis(ret)), 3),

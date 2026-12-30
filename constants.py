@@ -62,10 +62,10 @@ CSV_FILES: dict[str, str] = {
 # Change refresh cadence here; nowhere else.
 DATA_TTL: dict[str, int] = {
     "fundamentals":   60,       # market cap / PE — changes every second
-    "price_history":  86_400,   # daily OHLCV history — one new bar per day
+    "price_history":  600,   # refreshed during a trading session
     "annual":         43_200,   # annual earnings — filed quarterly
     "quarterly":      43_200,   # quarterly earnings — filed quarterly
-    "merged_pipeline":3_600,    # full ann+q+price merge — hourly
+    "merged_pipeline":600,    # short aggregate cache; financials use separate 12h cache
     "intraday":       300,       # intraday bars — 5 min
     "live_price":     30,        # single ticker live price — 30 s
     "all_live_prices":60,        # comparison table — 60 s
