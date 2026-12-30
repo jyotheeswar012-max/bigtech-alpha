@@ -144,6 +144,62 @@ def performance_lab(price_df, companies, source, sf, key="lab", single=None):
     st.dataframe(stats_df,hide_index=True,width="stretch",column_config={"return_pct":st.column_config.NumberColumn("Period return (%)",format="%.2f"),"volatility_pct":st.column_config.NumberColumn("Annualised volatility (%)",format="%.2f"),"drawdown_pct":st.column_config.NumberColumn("Max drawdown (%)",format="%.2f")})
     st.download_button("Export aligned returns",indexed.to_csv().encode(),file_name="bigtech-aligned-performance.csv",mime="text/csv",key=f"{key}_download")
 
+def financial_projection(df, azimuth, elevation, sf):
+    """Orthographic 3D projection drawn with SVG Scatter traces (no WebGL)."""
+    columns=["Revenue ($B)","Net margin (%)","Current market cap ($B)"]
+    values=df[columns].to_numpy(dtype=float)
+    low=np.minimum(values.min(axis=0),0.)
+    high=np.maximum(values.max(axis=0),0.)
+    span=np.where(high>low,high-low,1.)
+    scaled=(values-low)/span
+    az,el=np.deg2rad([azimuth,elevation])
+    def project(points):
+        x,y,z=(np.asarray(points,dtype=float)-.5).T
+        depth=x*np.sin(az)+y*np.cos(az)
+        return x*np.cos(az)-y*np.sin(az), z*np.cos(el)-depth*np.sin(el)
+    fig=go.Figure()
+    def segment(a,b,color,width=1,dash="solid"):
+        px,py=project([a,b])
+        fig.add_scatter(x=px,y=py,mode="lines",line=dict(color=color,width=width,dash=dash),
+                        hoverinfo="skip",showlegend=False)
+    # The grid and frame are projections of the same normalized three-axis cube.
+    for a in np.linspace(0,1,6):
+        segment((a,0,0),(a,1,0),"#26364a")
+        segment((0,a,0),(1,a,0),"#26364a")
+    for axis in range(3):
+        others=[i for i in range(3) if i!=axis]
+        for u in (0,1):
+            for v in (0,1):
+                a=[0.,0.,0.];a[others[0]]=u;a[others[1]]=v
+                b=a.copy();b[axis]=1.
+                segment(a,b,"#46556b",1)
+    axis_colors=["#8abde2","#60d2ad","#d7b779"]
+    axis_names=["Revenue","Net margin","Latest market cap"]
+    for axis,(name,color) in enumerate(zip(axis_names,axis_colors)):
+        vertex=np.zeros(3);vertex[axis]=1.
+        segment((0,0,0),vertex,color,2.5)
+        labelpos=vertex*1.12
+        px,py=project([labelpos])
+        suffix="%" if axis==1 else "B"
+        prefix="" if axis==1 else "$"
+        fig.add_annotation(x=px[0],y=py[0],text=f"<b>{name}</b><br>{prefix}{low[axis]:,.0f}{suffix} – {prefix}{high[axis]:,.0f}{suffix}",
+                           showarrow=False,font=dict(color=color,size=11),align="center")
+    px,py=project(scaled)
+    # Depth is used only to order visual marks, not to derive financial values.
+    order=np.argsort(scaled[:,0]*np.sin(az)+scaled[:,1]*np.cos(az))[::-1]
+    for i in order:
+        co=df.Company.iloc[i];point=scaled[i]
+        segment((point[0],point[1],0),point,COLORS[co],1,"dot")
+    fig.add_scatter(x=px[order],y=py[order],mode="markers+text",text=df.Company.iloc[order],
+                    textposition="top center",textfont=dict(size=12,color="#edf2fa"),
+                    marker=dict(size=12,color=[COLORS[c] for c in df.Company.iloc[order]],line=dict(width=1.5,color="#edf2fa")),
+                    customdata=np.column_stack([df["Fiscal year"].to_numpy(),values])[order],
+                    hovertemplate="<b>%{text}</b><br>FY %{customdata[0]:.0f}<br>Revenue $%{customdata[1]:,.1f}B<br>Margin %{customdata[2]:.1f}%<br>Latest cap $%{customdata[3]:,.0f}B<extra></extra>")
+    sf(fig,440,False).update_layout(xaxis=dict(visible=False,range=[-1.25,1.25],fixedrange=True),
+        yaxis=dict(visible=False,range=[-1.10,1.10],fixedrange=True,scaleanchor="x",scaleratio=1),
+        margin=dict(l=12,r=12,t=12,b=12),hovermode="closest")
+    return fig
+
 def landscape(annual,snapshot,companies,sf):
     block_title("Financial landscape","Business scale, profit margin and latest valuation")
     cols=[]
@@ -161,11 +217,11 @@ def landscape(annual,snapshot,companies,sf):
     view=st.radio("View",["2D","3D"],horizontal=True,key="landscape_view",label_visibility="collapsed")
     if view=="3D" and frame["Current market cap ($B)"].notna().sum()>=2:
         df=frame.dropna(subset=["Current market cap ($B)"])
-        fig=go.Figure(go.Scatter3d(x=df["Revenue ($B)"],y=df["Net margin (%)"],z=df["Current market cap ($B)"],text=df.Company,
-           mode="markers+text",textposition="top center", marker=dict(size=8,color=[COLORS[c] for c in df.Company],opacity=.95,line=dict(width=1,color="#e3edf8")),
-           customdata=df["Fiscal year"],hovertemplate="<b>%{text}</b><br>FY %{customdata}<br>Revenue $%{x:.1f}B<br>Margin %{y:.1f}%<br>Latest cap $%{z:,.0f}B<extra></extra>"))
-        sf(fig,440,False).update_layout(scene=dict(xaxis_title="Revenue ($B)",yaxis_title="Net margin (%)",zaxis_title="Latest cap ($B)",bgcolor="#121a29",xaxis=dict(gridcolor="#27354a"),yaxis=dict(gridcolor="#27354a"),zaxis=dict(gridcolor="#27354a")))
-        st.caption("Drag to rotate the 3D chart. Switch to 2D if 3D graphics are unavailable on your device.")
+        c1,c2=st.columns(2)
+        az=c1.slider("Rotation",0,360,35,5,key="landscape_azimuth",format="%d°")
+        el=c2.slider("Tilt",10,70,25,5,key="landscape_elevation",format="%d°")
+        fig=financial_projection(df,az,el,sf)
+        st.caption("Rotate or tilt the 3D projection. Each axis has its own scale; hover over a company for exact figures.")
     else:
         if view=="3D": st.info("3D needs current market cap for at least two companies; showing 2D.")
         maxcap=frame["Current market cap ($B)"].max()

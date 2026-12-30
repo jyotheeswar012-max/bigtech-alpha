@@ -28,4 +28,8 @@ for i in range(9):
     if i==3:
         app.radio(key="landscape_view").set_value("3D").run()
         assert not app.exception,[e.message for e in app.exception]
+        app.slider(key="landscape_azimuth").set_value(120).run()
+        assert not app.exception,[e.message for e in app.exception]
+        app.slider(key="landscape_elevation").set_value(45).run()
+        assert not app.exception,[e.message for e in app.exception]
     print(f"Provider fixture page {i}: passed",flush=True)
