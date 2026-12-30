@@ -2,9 +2,11 @@
 
 A research workspace for Apple, Microsoft, Alphabet, Amazon, Meta, NVIDIA, Tesla and Netflix.
 
-**[Open BigTech Alpha](https://bigtech-alpha.streamlit.app)**
+**[Open BigTech Alpha — live website](https://bigtech-alpha.vercel.app)**
 
-## Workspace
+BigTech Alpha 2.0 is live on Vercel (Next.js frontend) with a Railway-hosted FastAPI backend. Production deployments track `fullstack-v2`; see the [deployment guide](DEPLOYMENT.md) for architecture, configuration and local development. The original Streamlit implementation is retained for reference.
+
+## Legacy Streamlit workspace
 
 - **Overview:** validated quote snapshots, movement breadth, dated sparklines and the performance lab with a QQQ/SPY benchmark.
 - **Market quotes:** provider trade timestamps when available, quote refresh, candlesticks and volume.
@@ -52,8 +54,8 @@ Exact Python dependency versions are locked in requirements.txt. See [security r
 
 MIT License · Jyotheeswar Reddy.
 
-## BigTech Alpha 2.0 (deployment-ready workspace)
+## BigTech Alpha 2.0 (production workspace)
 
-The new `frontend/` Next.js app and standalone `api/` FastAPI service run in parallel with the original Streamlit dashboard. See [deployment guide](DEPLOYMENT.md) for Vercel + Railway setup, environment variables, free-plan limitations and the cutover checklist. The existing public Streamlit link remains the verified deployment until the new URLs have been deployed and tested.
+The new `frontend/` Next.js app and standalone `api/` FastAPI service run in parallel with the original Streamlit dashboard. See [deployment guide](DEPLOYMENT.md) for Vercel + Railway setup, environment variables, free-plan limitations and the cutover checklist. The [Vercel production website](https://bigtech-alpha.vercel.app) is deployed and verified; the Railway API provides the live provider data. The original Streamlit deployment is retained separately as a fallback.
 
 The new workspace is strictly provider-only (no bundled reference data). The API exposes a fixed symbol set, bounded request concurrency, short in-process caches and explicit missing-data states. The UI shows **dated adjusted daily closes** separately from optional delayed provider quotes, and shares SEC validation, price alignment and historical rule calculations with the original app.
