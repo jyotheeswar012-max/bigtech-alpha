@@ -24,11 +24,17 @@ jobs:
       - name: Run app and capture every view
         working-directory: frontend
         env:
-          AUDIT_STAGE: before
+          AUDIT_STAGE: after
+          ALPHA_API_URL: http://127.0.0.1:8080
         run: |
+          node scripts/design-live-proxy.mjs > /tmp/alpha-design-provider.log 2>&1 &
           npm run start -- --hostname 127.0.0.1 --port 3100 > /tmp/alpha-design.log 2>&1 &
           for i in $(seq 1 30); do curl -fsS http://127.0.0.1:3100 > /dev/null && break; sleep 1; done
           node scripts/design-audit.mjs
+          export CHROME_PATH="$(node -p "require('playwright').chromium.executablePath()")"
+          npx --yes lighthouse@12.8.2 http://127.0.0.1:3100/ --only-categories=performance,accessibility --preset=desktop --output=json --output-path=design-audit/after/lighthouse-desktop.json --chrome-flags="--headless --no-sandbox --disable-dev-shm-usage" --quiet
+          npx --yes lighthouse@12.8.2 http://127.0.0.1:3100/ --only-categories=performance,accessibility --output=json --output-path=design-audit/after/lighthouse-mobile.json --chrome-flags="--headless --no-sandbox --disable-dev-shm-usage" --quiet
+          node -e "for(const size of ['desktop','mobile']){let r=require('./design-audit/after/lighthouse-'+size+'.json');console.log('LIGHTHOUSE '+size+' '+JSON.stringify({performance:r.categories.performance.score,accessibility:r.categories.accessibility.score}));}"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
