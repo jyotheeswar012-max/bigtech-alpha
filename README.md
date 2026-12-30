@@ -2,7 +2,9 @@
 
 A research workspace for Apple, Microsoft, Alphabet, Amazon, Meta, NVIDIA, Tesla and Netflix.
 
-**[Open BigTech Alpha](https://bigtech-alpha.streamlit.app)**
+**[Open BigTech Alpha — live website](https://bigtech-alpha.vercel.app)**
+
+The current BigTech Alpha 2.0 production app uses Next.js on Vercel and FastAPI on Railway. Its source and deployment instructions are on the [`fullstack-v2` branch](https://github.com/jyotheeswar012-max/bigtech-alpha/tree/fullstack-v2). The sections below document the legacy Streamlit implementation retained on `main`.
 
 ## Workspace
 
