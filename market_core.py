@@ -1,5 +1,5 @@
 """Pure validation and calculations for the research dashboard."""
-from datetime import datetime, timezone
+from datetime import datetime, timezone, timedelta
 import math
 import pandas as pd
 import numpy as np
@@ -18,7 +18,7 @@ def parse_epoch(value):
         val=float(value)
         if not math.isfinite(val) or val<=0: return None
         stamp=datetime.fromtimestamp(val,tz=timezone.utc)
-        if stamp.year<2000 or stamp>datetime.now(timezone.utc)+pd.Timedelta(minutes=10): return None
+        if stamp.year<2000 or stamp>datetime.now(timezone.utc)+timedelta(minutes=10): return None
         return stamp
     except (ValueError,TypeError,OverflowError,OSError):
         return None

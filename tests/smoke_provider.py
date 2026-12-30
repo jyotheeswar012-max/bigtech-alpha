@@ -5,7 +5,7 @@ from pathlib import Path
 from datetime import datetime, timezone
 root=Path(__file__).resolve().parents[1];sys.path.insert(0,str(root))
 import pandas as pd
-import live_data,provider
+import live_data,provider,research_tools
 from constants import ALL_COMPANIES
 from streamlit.testing.v1 import AppTest
 annual=pd.read_csv(root/"annual_metrics.csv")
@@ -19,6 +19,8 @@ snapshot["Netflix"]={}
 provider.quote_snapshot=lambda:(snapshot,datetime.now(timezone.utc))
 provider.benchmark_history=lambda symbol:price[price.Company.eq("Apple")].assign(Company=symbol)
 live_data.get_intraday_data=lambda *a,**k:pd.DataFrame({"Open":[12.,13.],"High":[14.,15.],"Low":[11.,12.],"Close":[13.,14.],"Volume":[1,2]},index=pd.date_range("2025-01-02",periods=2))
+research_tools.get_sec_annual=lambda company:(pd.DataFrame([{"Fiscal end":"2025-12-31","Revenue ($B)":10.0,"Net income ($B)":1.0,"Filed":"2026-01-30","Accession":"fixture","Filing":"https://example.invalid"}]),"2026-02-01T00:00:00Z")
+research_tools.market_events=lambda company:(["2027-01-30"],[{"Headline":"TEST ONLY","Publisher":"Fixture","Article":"https://example.invalid","Published":"2026-01-01"}],"2026-02-01T00:00:00Z")
 app=AppTest.from_file(str(root/"nexus.py"),default_timeout=45)
 app.run()
 assert not app.exception,[e.message for e in app.exception]
@@ -31,5 +33,13 @@ for i in range(9):
         app.slider(key="landscape_azimuth").set_value(120).run()
         assert not app.exception,[e.message for e in app.exception]
         app.slider(key="landscape_elevation").set_value(45).run()
+        assert not app.exception,[e.message for e in app.exception]
+    if i==1:
+        app.selectbox(key="strategy_window").set_value(20).run()
+        assert not app.exception,[e.message for e in app.exception]
+    if i==7:
+        app.button(key="sec_load_Apple").click().run()
+        assert not app.exception,[e.message for e in app.exception]
+        app.button(key="events_load_Apple").click().run()
         assert not app.exception,[e.message for e in app.exception]
     print(f"Provider fixture page {i}: passed",flush=True)

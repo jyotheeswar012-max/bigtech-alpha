@@ -33,7 +33,7 @@ from constants import (
 
 st.set_page_config(
     page_title="BigTech Alpha | Market intelligence", page_icon="📈",
-    layout="wide", initial_sidebar_state="expanded"
+    layout="wide", initial_sidebar_state="auto"
 )
 
 from design import apply_design
@@ -312,7 +312,12 @@ elif page_idx == PAGE_SP:
     from pg_stock_performance import render_sp
     year_range=page_header_range("Stock performance","sp")
     st.caption(f"Source: {sources[2]} · daily adjusted history")
-    render_sp(price_df,ann_df,sel_companies,year_range,COLORS,PL,sec,sf)
+    trends,strategy=st.tabs(["Price analysis","Historical strategy lab"])
+    with trends:
+        render_sp(price_df,ann_df,sel_companies,year_range,COLORS,PL,sec,sf)
+    with strategy:
+        from research_tools import strategy_lab
+        strategy_lab(price_df,sel_companies,sources[2],sf)
 elif page_idx == PAGE_RE:
     from pg_revenue_earnings import render_re
     year_range=page_header_range("Revenue & earnings","re")
@@ -338,6 +343,6 @@ elif page_idx == PAGE_LD:
     from nexus_ld_page import render_ld
     render_ld(sel_companies,_live_ok and mode!="Bundled reference",_autorefresh_ok,snapshot=snapshot,retrieved=retrieved)
 elif page_idx == PAGE_RESEARCH:
-    render_research(price_df,ann_df,q_df,snapshot,sel_companies,sources,sf)
+    render_research(price_df,ann_df,q_df,snapshot,sel_companies,sources,sf,allow_external=mode!="Bundled reference")
 elif page_idx == PAGE_SOURCES:
     render_sources(ann_df,q_df,price_df,sources,snapshot,sel_companies,retrieved)

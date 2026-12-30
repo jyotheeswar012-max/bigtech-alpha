@@ -12,6 +12,7 @@ import streamlit as st
 from constants import ALL_COMPANIES, NAME_TO_TICKER, COLORS, SECTOR_MAP
 from market_core import number, aligned_history, series_stats, dated_coverage
 from design import fmt_num
+from research_tools import annual_sec_panel,events_panel
 
 SEC_CIK={"Apple":320193,"Microsoft":789019,"Google":1652044,"Amazon":1018724,
          "Meta":1326801,"NVIDIA":1045810,"Tesla":1318605,"Netflix":1065280}
@@ -235,7 +236,7 @@ def landscape(annual,snapshot,companies,sf):
     with st.expander("View underlying figures"):
         st.dataframe(frame,hide_index=True,width="stretch")
 
-def render_research(price_df,annual,quarterly,snapshot,companies,sources,sf):
+def render_research(price_df,annual,quarterly,snapshot,companies,sources,sf,allow_external=True):
     st.markdown(f'''<div class="research-hero"{image_bg("sculpture.webp")}><div class="alpha-eyebrow">COMPANY RESEARCH</div><h1>Zoom into the business.</h1><p>Explore performance, reported financials and primary-source filings.</p></div>''',unsafe_allow_html=True)
     company=st.selectbox("Choose a company",companies,key="research_company")
     ticker=NAME_TO_TICKER[company]
@@ -249,7 +250,7 @@ def render_research(price_df,annual,quarterly,snapshot,companies,sources,sf):
     c1,c2=st.columns(2)
     c1.link_button("SEC filings · primary source",f"https://www.sec.gov/edgar/browse/?CIK={SEC_CIK[company]}&owner=exclude",width="stretch")
     c2.link_button("Yahoo Finance · symbol page",f"https://finance.yahoo.com/quote/{ticker}/",width="stretch")
-    t1,t2=st.tabs(["Price & benchmark","Reported financials"])
+    t1,t2,t3,t4=st.tabs(["Price & benchmark","Reported financials","SEC annual filings","Earnings & news"])
     with t1:
         performance_lab(price_df,companies,sources[2],sf,key="research_lab",single=company)
     with t2:
@@ -258,15 +259,22 @@ def render_research(price_df,annual,quarterly,snapshot,companies,sources,sf):
         frame,date=(annual,"Year") if mode=="Annual" else (quarterly,"Quarter")
         f=frame[frame.Company.eq(company)].sort_values(date)
         if f.empty:
-            st.info("No reported observations available for the selected company.");return
-        fig=go.Figure()
-        fig.add_bar(x=f[date],y=f.Revenue_B,name="Revenue",marker_color="#8abde2")
-        fig.add_bar(x=f[date],y=f.NetIncome_B,name="Net income",marker_color="#60d2ad")
-        sf(fig,350).update_layout(barmode="group",yaxis_title="USD billions")
-        st.plotly_chart(fig,width="stretch",key="research_earnings",config={"displayModeBar":False})
-        keep=[date]+(["FiscalEnd"] if "FiscalEnd" in f else [])+["Revenue_B","NetIncome_B"]
-        st.dataframe(f[keep],hide_index=True,width="stretch")
-        st.download_button("Export financial statements",f.to_csv(index=False).encode(),file_name=f"{ticker}-financials.csv",mime="text/csv")
+            st.info("No reported observations available for the selected company.")
+        else:
+            fig=go.Figure()
+            fig.add_bar(x=f[date],y=f.Revenue_B,name="Revenue",marker_color="#8abde2")
+            fig.add_bar(x=f[date],y=f.NetIncome_B,name="Net income",marker_color="#60d2ad")
+            sf(fig,350).update_layout(barmode="group",yaxis_title="USD billions")
+            st.plotly_chart(fig,width="stretch",key="research_earnings",config={"displayModeBar":False})
+            keep=[date]+(["FiscalEnd"] if "FiscalEnd" in f else [])+["Revenue_B","NetIncome_B"]
+            st.dataframe(f[keep],hide_index=True,width="stretch")
+            st.download_button("Export financial statements",f.to_csv(index=False).encode(),file_name=f"{ticker}-financials.csv",mime="text/csv")
+    with t3:
+        if allow_external:annual_sec_panel(company,sf)
+        else:st.info("Switch from bundled reference mode to use SEC data.")
+    with t4:
+        if allow_external:events_panel(company)
+        else:st.info("Switch from bundled reference mode to load provider events.")
 
 def render_sources(annual,quarterly,prices,sources,snapshot,companies,retrieved):
     st.markdown('<div class="page-title">Data observatory</div>',unsafe_allow_html=True)
