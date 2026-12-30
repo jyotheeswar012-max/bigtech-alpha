@@ -51,3 +51,9 @@ python tests/browser_smoke.py
 Exact Python dependency versions are locked in requirements.txt. See [security review](SECURITY.md), [architecture](ARCHITECTURE.md), GitHub quality checks and scheduled live-provider checks.
 
 MIT License · Jyotheeswar Reddy.
+
+## BigTech Alpha 2.0 (deployment-ready workspace)
+
+The new `frontend/` Next.js app and standalone `api/` FastAPI service run in parallel with the original Streamlit dashboard. See [deployment guide](DEPLOYMENT.md) for Vercel + Railway setup, environment variables, free-plan limitations and the cutover checklist. The existing public Streamlit link remains the verified deployment until the new URLs have been deployed and tested.
+
+The new workspace is strictly provider-only (no bundled reference data). The API exposes a fixed symbol set, bounded request concurrency, short in-process caches and explicit missing-data states. The UI shows **dated adjusted daily closes** separately from optional delayed provider quotes, and shares SEC validation, price alignment and historical rule calculations with the original app.

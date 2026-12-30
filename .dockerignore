@@ -1,0 +1,9 @@
+.git
+frontend
+__pycache__
+.pytest_cache
+.venv
+.env*
+.streamlit
+*.csv
+tests
