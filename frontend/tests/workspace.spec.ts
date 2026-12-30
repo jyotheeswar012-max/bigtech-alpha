@@ -3,7 +3,7 @@ import AxeBuilder from '@axe-core/playwright';
 
 test('market coverage, search, company route and UI access',async({page},testInfo)=>{
  await page.goto('/');
- await expect(page.getByRole('heading',{name:'Signal in the noise.'})).toBeVisible();
+ await expect(page.getByRole('heading',{name:'Technology. In focus.'})).toBeVisible();
  await expect(page.getByText('7 / 8',{exact:true})).toBeVisible();
  await expect(page.getByText('Partial coverage',{exact:true})).toBeVisible();
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBeTruthy();
@@ -55,4 +55,31 @@ test('provider outage displays a retry instead of synthetic values',async({page}
  await page.goto('/?view=markets');
  await expect(page.getByText('Provider temporarily unavailable')).toBeVisible();
  await expect(page.getByRole('button',{name:'Retry',exact:true})).toBeVisible();
+});
+
+test('global search, themes, and premium overview',async({page},testInfo)=>{
+ await page.goto('/');
+ await expect(page.getByRole('heading',{name:'Market at a glance'})).toBeVisible();
+ await expect(page.getByText('7 / 8',{exact:true})).toBeVisible();
+ await expect(page.getByRole('heading',{name:'Market movers'})).toBeVisible();
+ await page.getByRole('button',{name:'Switch to dark theme'}).click();
+ await expect(page.locator('html')).toHaveAttribute('data-theme','dark');
+ await page.reload();
+ await expect(page.locator('html')).toHaveAttribute('data-theme','dark');
+ await page.getByRole('button',{name:'Switch to light theme'}).click();
+ await expect(page.locator('html')).toHaveAttribute('data-theme','light');
+ await page.keyboard.press('Control+k');
+ const dialog=page.getByRole('dialog',{name:'Search workspace'});
+ await expect(dialog).toBeVisible();
+ await dialog.getByRole('textbox').fill('NVDA');
+ await expect(dialog.getByRole('button',{name:/NVIDIA/})).toBeVisible();
+ await dialog.getByRole('textbox').press('Enter');
+ await expect(dialog).not.toBeVisible();
+ await expect(page.getByRole('heading',{name:'NVIDIA',exact:true})).toBeVisible();
+ await page.getByRole('button',{name:'Search workspace',exact:true}).click();
+ await dialog.getByRole('textbox').fill('not-a-real-company');
+ await expect(dialog.getByText(/No results for/)).toBeVisible();
+ await page.keyboard.press('Escape');
+ await expect(dialog).not.toBeVisible();
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBeTruthy();
 });
