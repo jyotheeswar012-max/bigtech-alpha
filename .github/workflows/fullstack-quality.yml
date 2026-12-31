@@ -31,7 +31,31 @@ jobs:
         working-directory: frontend
       - name: Browser tests using isolated fixture provider
         run: |
-          python -m uvicorn api.fixture_server:app --host 127.0.0.1 --port 8080 > /tmp/alpha-test-api.log 2>&1 &
-          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:8080/health && break; sleep 1; done
-          cd frontend
-          npm run test:e2e
+          # Each device suite gets its own fixture cache and rate-limit budget.
+          # Keep production throttling enabled and run both projects even if one fails.
+          status=0
+          for project in desktop mobile; do
+            (
+              log="/tmp/alpha-test-api-${project}.log"
+              python -m uvicorn api.fixture_server:app --host 127.0.0.1 --port 8080 > "$log" 2>&1 &
+              api_pid=$!
+              trap 'kill "$api_pid" 2>/dev/null || true; wait "$api_pid" 2>/dev/null || true' EXIT
+              ready=0
+              for i in $(seq 1 30); do
+                if curl -fsS --max-time 2 http://127.0.0.1:8080/health > /dev/null; then
+                  ready=1
+                  break
+                fi
+                sleep 1
+              done
+              if [ "$ready" -ne 1 ]; then
+                cat "$log"
+                exit 1
+              fi
+              if ! (cd frontend && npm run test:e2e -- --project="$project"); then
+                cat "$log"
+                exit 1
+              fi
+            ) || status=1
+          done
+          exit "$status"
