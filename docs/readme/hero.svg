@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="300" viewBox="0 0 1200 300" role="img" aria-labelledby="title desc">
+  <title id="title">BigTech Alpha — See the market. Understand the move.</title>
+  <desc id="desc">A navy and mint editorial title graphic with a stylized market workspace index. No financial observations are represented.</desc>
+  <defs>
+    <pattern id="grid" width="32" height="32" patternUnits="userSpaceOnUse"><path d="M32 0H0V32" fill="none" stroke="#24384c" stroke-opacity=".48" stroke-width="1"/></pattern>
+    <linearGradient id="bg" x1="0" x2="1" y1="0" y2="1"><stop stop-color="#101e30"/><stop offset="1" stop-color="#0a1422"/></linearGradient>
+  </defs>
+  <rect width="1200" height="300" rx="18" fill="url(#bg)"/>
+  <rect x="754" y="0" width="446" height="300" rx="18" fill="url(#grid)"/>
+  <path d="M712 28V272" stroke="#355268" stroke-width="1"/>
+  <g transform="translate(42 31)">
+    <rect width="34" height="34" rx="8" fill="#9de8cf"/>
+    <path d="M9 25L17 9l8 16M12.8 20h8.4" stroke="#112538" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+    <text x="48" y="22" font-family="Arial, sans-serif" font-size="17" letter-spacing="2.7" font-weight="700" fill="#b3c9d9">BIGTECH ALPHA / 2.0</text>
+  </g>
+  <g font-family="Georgia, 'Times New Roman', serif" font-weight="400" fill="#f1f7fb" font-size="49">
+    <text x="42" y="125">See the market.</text>
+    <text x="42" y="181">Understand the move.</text>
+  </g>
+  <path d="M42 199H105" stroke="#9de8cf" stroke-width="3" stroke-linecap="round"/>
+  <text x="42" y="232" fill="#b3c9d9" font-size="18" font-family="Arial, sans-serif">Market intelligence for eight technology leaders.</text>
+  <text x="42" y="260" fill="#9de8cf" font-size="13" letter-spacing="1.4" font-family="Arial, sans-serif" font-weight="700">OBSERVED DATA  /  RESEARCH  /  TRANSPARENCY</text>
+  <g transform="translate(744 32)" font-family="Arial, sans-serif">
+    <text x="0" y="20" fill="#9de8cf" font-size="12" letter-spacing="2.2" font-weight="700">THE COVERAGE UNIVERSE</text>
+    <g font-size="19" font-weight="700" fill="#e5eef4">
+      <rect x="0" y="39" width="191" height="42" rx="5" fill="#182a3d" stroke="#365165"/><text x="15" y="66">AAPL</text><text x="172" y="65" text-anchor="end" fill="#a6bccd" font-size="12">Apple</text>
+      <rect x="207" y="39" width="191" height="42" rx="5" fill="#182a3d" stroke="#365165"/><text x="222" y="66">MSFT</text><text x="379" y="65" text-anchor="end" fill="#a6bccd" font-size="12">Microsoft</text>
+      <rect x="0" y="91" width="191" height="42" rx="5" fill="#182a3d" stroke="#365165"/><text x="15" y="118">GOOGL</text><text x="172" y="117" text-anchor="end" fill="#a6bccd" font-size="12">Alphabet</text>
+      <rect x="207" y="91" width="191" height="42" rx="5" fill="#182a3d" stroke="#365165"/><text x="222" y="118">AMZN</text><text x="379" y="117" text-anchor="end" fill="#a6bccd" font-size="12">Amazon</text>
+      <rect x="0" y="143" width="191" height="42" rx="5" fill="#182a3d" stroke="#365165"/><text x="15" y="170">META</text><text x="172" y="169" text-anchor="end" fill="#a6bccd" font-size="12">Meta</text>
+      <rect x="207" y="143" width="191" height="42" rx="5" fill="#182a3d" stroke="#365165"/><text x="222" y="170">NVDA</text><text x="379" y="169" text-anchor="end" fill="#a6bccd" font-size="12">NVIDIA</text>
+      <rect x="0" y="195" width="191" height="42" rx="5" fill="#182a3d" stroke="#365165"/><text x="15" y="222">TSLA</text><text x="172" y="221" text-anchor="end" fill="#a6bccd" font-size="12">Tesla</text>
+      <rect x="207" y="195" width="191" height="42" rx="5" fill="#182a3d" stroke="#365165"/><text x="222" y="222">NFLX</text><text x="379" y="221" text-anchor="end" fill="#a6bccd" font-size="12">Netflix</text>
+    </g>
+  </g>
+</svg>
