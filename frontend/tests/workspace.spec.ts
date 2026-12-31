@@ -83,3 +83,66 @@ test('global search, themes, and premium overview',async({page},testInfo)=>{
  await expect(dialog).not.toBeVisible();
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBeTruthy();
 });
+
+test('overview data-first layout, chart keyboard access and range switching',async({page},testInfo)=>{
+ await page.goto('/');
+ await expect(page.getByRole('heading',{name:'Technology. In focus.'})).toBeVisible();
+ await expect(page.getByRole('region',{name:'Scrollable ticker'}).getByRole('button')).toHaveCount(8);
+ await expect(page.getByRole('button',{name:/Meta META, price unavailable/})).toBeVisible();
+ const plot=page.getByRole('group',{name:'Performance comparison chart'});
+ await expect(plot).toBeVisible();
+ const box=await plot.boundingBox();
+ expect(box).not.toBeNull();
+ expect(box!.y).toBeLessThan(testInfo.project.name==='mobile'?650:570);
+ expect(box!.y+box!.height).toBeLessThanOrEqual(testInfo.project.name==='mobile'?844:900);
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBeTruthy();
+ await plot.focus();
+ await plot.press('Home');
+ const first=await page.locator('.ov-chart-readout').innerText();
+ await plot.press('End');
+ expect(await page.locator('.ov-chart-readout').innerText()).not.toEqual(first);
+ await expect(page.locator('.ov-crosshair').first()).toBeVisible();
+ await page.getByRole('button',{name:'3M',exact:true}).click();
+ await expect(page.getByRole('button',{name:'3M',exact:true})).toHaveAttribute('aria-pressed','true');
+ await expect(page.getByText('3M return',{exact:true})).toBeVisible();
+ await expect(page.getByRole('button',{name:'Export comparison CSV'})).toBeEnabled();
+ const download=page.waitForEvent('download');
+ await page.getByRole('button',{name:'Export comparison CSV'}).click();
+ expect((await download).suggestedFilename()).toBe('alpha-comparison.csv');
+ for(const theme of ['light','dark']){
+  if(theme==='dark')await page.getByRole('button',{name:'Switch to dark theme'}).click();
+  await expect(page.locator('html')).toHaveAttribute('data-theme',theme);
+  const axe=await new AxeBuilder({page}).withTags(['wcag2a','wcag2aa','wcag21aa']).analyze();
+  expect(axe.violations.map(v=>({id:v.id,nodes:v.nodes.map(n=>n.target)}))).toEqual([]);
+ }
+});
+
+test('overview summary is derived from dated data, with tooltip and missing close', async({page})=>{
+ await page.goto('/');
+ await expect(page.locator('.ov-market-lead')).toContainText('7 of 7 stocks rose');
+ await expect(page.locator('.ov-market-lead')).toContainText('+0.71%');
+ await expect(page.locator('.ov-lead-context')).toContainText('6 tied');
+ await expect(page.locator('.ov-kicker')).toContainText('11 Dec 2025');
+ await expect(page.locator('.ov-ticker-caption')).toContainText('Fetched');
+ const unavailable=page.getByRole('button',{name:/Meta META, price unavailable/});
+ await expect(unavailable).toContainText('No close');
+ const plot=page.getByRole('group',{name:'Performance comparison chart'});
+ await plot.focus();
+ await plot.press('Home');
+ await expect(page.locator('.ov-tooltip')).toBeVisible();
+ await expect(page.locator('.ov-chart-readout')).toContainText('0.00%');
+ await plot.press('End');
+ await expect(page.locator('.ov-chart-readout')).toContainText('+18.11%');
+ await plot.press('Escape');
+ await expect(page.locator('.ov-tooltip')).toHaveCount(0);
+});
+
+test('overview source failure is explicit and comparison remains available',async({page})=>{
+ await page.route('**/api/alpha/market',r=>r.fulfill({status:503,contentType:'application/json',body:JSON.stringify({detail:'Provider temporarily unavailable'})}));
+ await page.goto('/');
+ await expect(page.locator('.ov-market-lead')).toContainText('Latest session unavailable.');
+ await expect(page.getByRole('region',{name:'Scrollable ticker'}).getByRole('button',{name:/price unavailable/})).toHaveCount(8);
+ await expect(page.locator('.ov-ticker').getByRole('button',{name:'Retry'})).toBeVisible();
+ await expect(page.getByText('Changes unavailable',{exact:true})).toBeVisible();
+ await expect(page.getByRole('group',{name:'Performance comparison chart'})).toBeVisible();
+});
